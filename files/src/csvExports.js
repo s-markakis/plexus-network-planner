@@ -5,9 +5,10 @@
 // always has its header). The single-file downloads and the handover pack use
 // the same builders.
 
-import { apPoeW, camPoeW } from './planModel.js';
+import { apPoeW, camPoeW, acPoeW } from './planModel.js';
 import { ipInCidr } from './network.js';
 import { sortBySwitchPort } from './circuits.js';
+import { cableStatus, normalizeWaypoints } from './cableRun.js';
 
 /** RFC 4180 field: quoted when it holds a quote, comma or newline. */
 export function csvEscape(v) {
@@ -35,6 +36,7 @@ export function bomCsv({ floors, cable, cableBoxM, storageGb, retentionDays, sto
     // Same per-model draw as the PoE budget checks (unknown APs: 10 W).
     for (const ap of f.APS || []) count('AP|' + (ap.model || ''), 'AP', ap.model, apPoeW(ap.model));
     for (const c of f.CAMS || []) count('CAM|' + (c.model || ''), 'Camera', c.model, camPoeW(c.model));
+    for (const ac of f.ACS || []) count('AC|' + (ac.model || ''), 'Access', ac.model, acPoeW(ac.model));
     for (const sw of f.SWS || []) count('SW|' + (sw.model || ''), 'Switch', sw.model, 0);
   }
   /** @type {Array<Array<any>>} */
@@ -62,7 +64,7 @@ export function bomCsv({ floors, cable, cableBoxM, storageGb, retentionDays, sto
  * @param {{floors:any[], runM:(dev:any, sw:any, floor:any)=>number}} p  runM: metres, routing factor included
  */
 export function cableScheduleCsv({ floors, runM }) {
-  const rows = [['Floor', 'Device', 'Type', 'Switch', 'Port', 'Length (m)', 'Slack (m)', 'Status']];
+  const rows = [['Floor', 'Device', 'Type', 'Switch', 'Port', 'Length (m)', 'Slack (m)', 'Run', 'Team', 'Bends', 'Status']];
   for (const f of floors) {
     const sws = f.SWS || [];
     const add = (dev, type) => {
@@ -71,10 +73,13 @@ export function cableScheduleCsv({ floors, runM }) {
       const m = Math.round(runM(dev, sw, f) * 10) / 10;
       const slack = Math.max(1, Math.round(m * 0.1 * 10) / 10);
       const status = m > 100 ? 'OVER 100m' : m > 90 ? 'Near limit' : 'OK';
-      rows.push([f.name || '', dev.name || dev.id, type, sw.name || sw.id, dev.port || '', m, slack, status]);
+      // Run = existing/new (for the field crew); Bends = routing waypoint count.
+      rows.push([f.name || '', dev.name || dev.id, type, sw.name || sw.id, dev.port || '', m, slack,
+        cableStatus(dev), dev.cableTeam || '', normalizeWaypoints(dev.cableWaypoints).length, status]);
     };
     for (const ap of f.APS || []) add(ap, 'AP');
     for (const cam of f.CAMS || []) add(cam, 'Camera');
+    for (const ac of f.ACS || []) add(ac, 'Access');
   }
   return orEmpty(rows);
 }

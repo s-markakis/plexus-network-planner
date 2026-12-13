@@ -51,7 +51,7 @@ export function poeSummaryEl(doc, { analyses, onAutoAssign, onValidate }) {
       for (const c of a.clients) {
         const bad = a.classFails.includes(c);
         const li = doc.createElement('div'); li.style.cssText = 'display:flex;justify-content:space-between;font-size:11px;padding:2px 8px;opacity:.85';
-        li.innerHTML = `<span>${c.type === 'AP' ? '●' : '◉'} ${esc(c.name)} <span style="opacity:.5">${esc(c.model)}</span></span><span style="font-family:var(--font-mono)${bad ? ';color:#c0382b;font-weight:700' : ''}">${c.w} W${c.cls ? ` ${c.cls}` : ''}</span>`;
+        li.innerHTML = `<span>${c.type === 'AP' ? '●' : c.type === 'AC' ? '▦' : '◉'} ${esc(c.name)} <span style="opacity:.5">${esc(c.model)}</span></span><span style="font-family:var(--font-mono)${bad ? ';color:#c0382b;font-weight:700' : ''}">${c.w} W${c.cls ? ` ${c.cls}` : ''}</span>`;
         sec.appendChild(li);
       }
     }

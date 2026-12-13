@@ -6,11 +6,32 @@
 // through esc().
 
 import { esc } from './html.js';
-import { AP_MODEL_GROUPS, AP_COLORS, AP_PATTERN_KEYS, AP_PATTERNS, SW_MODEL_GROUPS, SW_MODELS, swPortCount, CAM_MODEL_GROUPS, WALL_MATERIAL_KEYS } from './constants.js';
+import { AP_MODEL_GROUPS, AP_COLORS, AP_PATTERN_KEYS, AP_PATTERNS, SW_MODEL_GROUPS, SW_MODELS, swPortCount, CAM_MODEL_GROUPS, AC_MODEL_GROUPS, AC_SPECS, WALL_MATERIAL_KEYS } from './constants.js';
 import { CHANNEL_WIDTHS, WALL_MATERIALS } from './geometry.js';
 import { routerWifiSpec } from './routerWifi.js';
 import { doriDistancesM, cameraBitrateMbps } from './cameras.js';
 import { buildGroupedOptions, portControl, inventoryBlock, credsBlock } from './panelBlocks.js';
+import { cableStatus, normalizeWaypoints } from './cableRun.js';
+
+// Cable Run controls (issue #17): existing/new status, crew, and bend count.
+// Shared by the AP and camera panels. prefix is the id namespace ('ep'|'cam');
+// only shown once the device is cabled to a switch. Plan values go through esc().
+function cableRunBlock(dev, prefix) {
+  if (!dev.swId) return '';
+  const st = cableStatus(dev);
+  const bends = normalizeWaypoints(dev.cableWaypoints).length;
+  const act = prefix === 'cam' ? 'upd-cam' : 'upd-ap';
+  return `
+    <div class="ep-section">Cable Run</div>
+    <div class="ep-row"><label class="ep-lbl">Run</label>
+      <select class="ep-sel" id="${prefix}-cable-status" data-input-action="${act}">
+        <option value="new"${st === 'new' ? ' selected' : ''}>New — to install</option>
+        <option value="existing"${st === 'existing' ? ' selected' : ''}>Existing</option>
+      </select></div>
+    <div class="ep-row"><label class="ep-lbl">Team</label><input class="ep-in" id="${prefix}-cable-team" value="${esc(dev.cableTeam || '')}" data-input-action="${act}" placeholder="Crew / contractor"/></div>
+    <div class="ep-row"><label class="ep-lbl">Routing</label><span style="font-size:11px;opacity:.7">${bends} bend${bends === 1 ? '' : 's'} · drag the cable on the map to route it${bends ? ' · double-click a handle to remove' : ''}</span></div>
+    ${bends ? `<div class="ep-row"><button class="btn" data-action="straighten-cable">Straighten run</button></div>` : ''}`;
+}
 
 /**
  * @typedef {Object} PanelCtx
@@ -96,6 +117,7 @@ export function apPanelHtml(ap, ctx) {
     <div class="ep-row"><label class="ep-lbl">Switch Port</label>${ap.swId
       ? portControl(ctx.devSwitchPorts(ap),ap.port,'id="ep-port" data-input-action="upd-ap"')
       : `<input class="ep-in" id="ep-port" value="${esc(ap.port||'')}" data-input-action="upd-ap" placeholder="Assign a switch first" disabled/>`}</div>
+    ${cableRunBlock(ap,'ep')}
     <div class="ep-row"><label class="ep-lbl">VLAN</label><input class="ep-in" id="ep-vlan" list="vlan-list" value="${esc(ap.vlan||'')}" data-input-action="upd-ap" placeholder="10"/>${ctx.vlanDatalist()}</div>
     ${inventoryBlock(ap,'ep','upd-ap')}
     <div class="ep-section">Options</div>
@@ -170,7 +192,7 @@ export function swPanelHtml(sw, ctx) {
     <div class="ep-row" style="font-family:'Share Tech Mono';font-size:11px;color:${statusColor};opacity:.9">${esc(statusLine)}</div>
     <div class="ep-section">Connected Devices (${a.used})</div>
     ${a.clients.length
-      ? a.clients.map(c=>`<div class="ep-row"><label class="ep-lbl">${c.type==='AP'?'●':'◉'} ${esc(c.name)}</label>${portControl(a.ports,c.port,`data-input-action="upd-sw-port" data-dev-id="${esc(c.dev.id)}" data-dev-type="${c.type==='AP'?'ap':'cam'}"`)}</div>`).join('')
+      ? a.clients.map(c=>`<div class="ep-row"><label class="ep-lbl">${c.type==='AP'?'●':c.type==='AC'?'▦':'◉'} ${esc(c.name)}</label>${portControl(a.ports,c.port,`data-input-action="upd-sw-port" data-dev-id="${esc(c.dev.id)}" data-dev-type="${c.type==='AP'?'ap':c.type==='AC'?'ac':'cam'}"`)}</div>`).join('')
       : `<div class="ep-row" style="opacity:.6;font-size:11px">None assigned. Set this switch on an AP/camera, or use ⚯ Auto-cable.</div>`}
     <div class="ep-section">Icon Size</div>
     <div class="ep-row ep-slider-row">
@@ -242,6 +264,7 @@ export function camPanelHtml(c, ctx) {
     <div class="ep-row"><label class="ep-lbl">Switch Port</label>${c.swId
       ? portControl(ctx.devSwitchPorts(c),c.port,'id="cam-port" data-input-action="upd-cam"')
       : `<input class="ep-in" id="cam-port" value="${esc(c.port||'')}" data-input-action="upd-cam" placeholder="Assign a switch first" disabled/>`}</div>
+    ${cableRunBlock(c,'cam')}
     <div class="ep-row"><label class="ep-lbl">VLAN</label><input class="ep-in" id="cam-vlan" list="vlan-list" value="${esc(c.vlan||'')}" data-input-action="upd-cam" placeholder="20"/>${ctx.vlanDatalist()}</div>
     ${inventoryBlock(c,'cam','upd-cam')}
     <div class="ep-section">Options</div>
@@ -250,6 +273,39 @@ export function camPanelHtml(c, ctx) {
     <div class="ep-section">Notes</div>
     <div class="ep-row"><textarea class="ep-txt" id="cam-notes" rows="3" data-input-action="upd-cam" placeholder="Mount type, lens info, install notes…">${esc(c.notes||'')}</textarea></div>
     <button class="btn ep-del" data-action="ask-del">✕ Delete Camera</button>`;
+}
+
+/** Access-control endpoint (PoE door reader / hub). No coverage: identity,
+ * PoE/network wiring and a cable run only. @param {any} ac @param {PanelCtx} ctx */
+export function acPanelHtml(ac, ctx) {
+  const mOpts=buildGroupedOptions(AC_MODEL_GROUPS,ac.model||'UA-G2');
+  const poeW=(AC_SPECS[ac.model]||{}).poeW;
+  const swOptions=ctx.switches.map(sw=>`<option value="${esc(sw.id)}"${sw.id===ac.swId?' selected':''}>${esc(sw.name)} · ${esc(sw.model||'')}</option>`).join('');
+  return `
+    ${ctx.deviceImageBlock(ac,'ac')}
+    <div class="ep-section">Identity</div>
+    <div class="ep-row"><label class="ep-lbl">Name</label><input class="ep-in" id="ac-name" value="${esc(ac.name)}" data-input-action="upd-ac"/></div>
+    <div class="ep-row"><label class="ep-lbl">Model</label><select class="ep-sel" id="ac-model" data-input-action="upd-ac">${mOpts}</select></div>
+    <div class="ep-section">Network / PoE</div>
+    <div class="ep-row"><label class="ep-lbl">PoE draw</label><span class="ep-rng-val" id="ac-poe-v">${poeW==null?'—':poeW+' W'}</span></div>
+    <div class="ep-row"><label class="ep-lbl">IP Address</label><input class="ep-in ep-mono" id="ac-ip" value="${esc(ac.ip||'')}" data-input-action="upd-ac" placeholder="192.168.1.x"/><button class="btn" style="flex:0 0 auto;padding:4px 8px" data-action="suggest-ip-ac" title="Suggest next free IP in this device's VLAN subnet">IP+</button></div>
+    <div class="ep-row"><label class="ep-lbl">MAC Address</label><input class="ep-in ep-mono" id="ac-mac" value="${esc(ac.mac||'')}" data-input-action="upd-ac" placeholder="aa:bb:cc:dd:ee:ff"/></div>
+    <div class="ep-row"><label class="ep-lbl">Switch</label>
+      <select class="ep-sel" id="ac-sw" data-input-action="upd-ac">
+        <option value=""${!ac.swId?' selected':''}>— None —</option>${swOptions}
+      </select>
+    </div>
+    <div class="ep-row"><label class="ep-lbl">Switch Port</label>${ac.swId
+      ? portControl(ctx.devSwitchPorts(ac),ac.port,'id="ac-port" data-input-action="upd-ac"')
+      : `<input class="ep-in" id="ac-port" value="${esc(ac.port||'')}" data-input-action="upd-ac" placeholder="Assign a switch first" disabled/>`}</div>
+    ${cableRunBlock(ac,'ac')}
+    <div class="ep-row"><label class="ep-lbl">VLAN</label><input class="ep-in" id="ac-vlan" list="vlan-list" value="${esc(ac.vlan||'')}" data-input-action="upd-ac" placeholder="30"/>${ctx.vlanDatalist()}</div>
+    ${inventoryBlock(ac,'ac','upd-ac')}
+    <div class="ep-section">Options</div>
+    <label class="ep-check"><input type="checkbox" ${ac.locked?'checked':''} data-change-action="toggle-lock"/><span>Lock position</span></label>
+    <div class="ep-section">Notes</div>
+    <div class="ep-row"><textarea class="ep-txt" id="ac-notes" rows="3" data-input-action="upd-ac" placeholder="Door, mount, controller…">${esc(ac.notes||'')}</textarea></div>
+    <button class="btn ep-del" data-action="ask-del">✕ Delete Access Device</button>`;
 }
 
 /** @param {any} w @param {PanelCtx} ctx @returns {string} */

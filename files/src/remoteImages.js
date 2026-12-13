@@ -4,7 +4,7 @@
 // So remote images in a loaded project are listed for the user to allow or
 // drop. data:/blob: and same-origin images never leave the machine. Pure.
 
-const DEVICE_LISTS = ['APS', 'CAMS', 'SWS', 'CLIENTS'];
+const DEVICE_LISTS = ['APS', 'CAMS', 'ACS', 'SWS', 'CLIENTS'];
 const isRemote = (u) => typeof u === 'string' && /^\s*(?:https?:)?\/\//i.test(u);
 
 function hostOf(u) {

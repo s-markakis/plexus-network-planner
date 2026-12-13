@@ -8,7 +8,7 @@ import {
   newHopIndex, labelSuggestions, circuitConflicts, conflictText, bulkCircuits,
 } from './circuits.js';
 
-const TYPE_NAMES = { ap: 'AP', cam: 'Camera', sw: 'Switch' };
+const TYPE_NAMES = { ap: 'AP', cam: 'Camera', ac: 'Access', sw: 'Switch' };
 
 /**
  * @typedef {{put:(file:File)=>Promise<string>, src:(id:string)=>Promise<string>, release:(id:string)=>void}} HopPhotos

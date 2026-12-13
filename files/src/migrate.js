@@ -196,6 +196,16 @@ export function migrateProject(data){
       if(typeof cam.bitrateMbps!=='number'||cam.bitrateMbps<0)cam.bitrateMbps=0;
       inv(cam);
     });
+    // Access-control endpoints (PoE door readers / hubs): wired like a camera
+    // (swId + port + cable run) but no coverage.
+    if(!Array.isArray(f.ACS))f.ACS=[];
+    f.ACS.forEach(ac=>{
+      if(!ac.model)ac.model='UA-G2';
+      if(typeof ac.swId!=='string')ac.swId='';
+      if(typeof ac.locked!=='boolean')ac.locked=false;
+      if(typeof ac.comment!=='string')ac.comment='';
+      inv(ac);
+    });
     if(!Array.isArray(f.WALLS))f.WALLS=[];
     f.WALLS.forEach(w=>{
       if(!w.material||!WALL_MATERIALS[w.material])w.material='drywall';
@@ -249,7 +259,7 @@ export function migrateProject(data){
 export function syncNidFromFloors(floors){
   let maxNum=0;
   for(const f of floors){
-    for(const list of [f.APS,f.DZS,f.SWS,f.WALLS,f.CAMS,f.CLIENTS,f.ANNOS,f.SAMPLES]){
+    for(const list of [f.APS,f.DZS,f.SWS,f.WALLS,f.CAMS,f.ACS,f.CLIENTS,f.ANNOS,f.SAMPLES]){
       if(!Array.isArray(list))continue;
       for(const item of list){
         if(!item.id)continue;
