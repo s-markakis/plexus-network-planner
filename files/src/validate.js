@@ -21,7 +21,7 @@ const STRING_FIELDS = ['id', 'name', 'model', 'ip', 'mac', 'vlan', 'swId', 'upli
   'color', 'serial', 'assetTag', 'firmware', 'status', 'freq', 'sig', 'pattern', 'material', 'text', 'kind', 'resolution', 'imgId', 'portPrefix', 'uplink2Id'];
 // Fields that must be finite numbers when present (migration supplies defaults).
 const NUMBER_FIELDS = ['fx', 'fy', 'fx1', 'fy1', 'fx2', 'fy2', 'r', 'size', 'fov', 'range', 'heading', 'poeBudget', 'ports', 'chanWidth',
-  'antennaGainDbi', 'cableLossDb', 'txPowerDbm', 'mountHeightM', 'downtiltDeg', 'capacityClients', 'bitrateMbps', 'rssi', 'stpPriority'];
+  'antennaGainDbi', 'cableLossDb', 'txPowerDbm', 'mountHeightM', 'downtiltDeg', 'capacityClients', 'bitrateMbps', 'rssi', 'stpPriority', 'poeW'];
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 

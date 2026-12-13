@@ -653,7 +653,7 @@ function autoPlaceAPs(){
       let ports=0,portsKnown=true,budget=0;
       for(const sw of SWS()){const p=sw.ports||swPortCount(sw.model);if(p==null)portsKnown=false;else ports+=p;budget+=sw.poeBudget||0;}
       const devCount=APS().length+CAMS().length+ACS().length;
-      const draw=APS().reduce((n,a)=>n+_pm.apPoeW(a.model),0)+CAMS().reduce((n,c)=>n+_pm.camPoeW(c.model),0)+ACS().reduce((n,c)=>n+_pm.acPoeW(c.model),0);
+      const draw=APS().reduce((n,a)=>n+_pm.devPoeW(a,'ap'),0)+CAMS().reduce((n,c)=>n+_pm.devPoeW(c,'cam'),0)+ACS().reduce((n,c)=>n+_pm.devPoeW(c,'ac'),0);
       const issues=[];
       if(portsKnown && devCount>ports)issues.push(`${devCount} devices vs ${ports} ports`);
       if(budget>0 && draw>budget)issues.push(`${draw.toFixed(0)} W vs ${budget} W PoE`);
@@ -930,9 +930,9 @@ function autoAssignSwitches(){
     const a=analyzeSwitch(sw);
     return [sw.id,{sw,draw:0,used:0,budget:a.budget,ports:a.ports,swCls:a.swCls}];
   }));
-  const devices=[...APS().map(d=>({d,type:'AP',w:_pm.apPoeW(d.model)})),
-                 ...CAMS().map(d=>({d,type:'CAM',w:_pm.camPoeW(d.model)})),
-                 ...ACS().map(d=>({d,type:'AC',w:_pm.acPoeW(d.model)}))];
+  const devices=[...APS().map(d=>({d,type:'AP',w:_pm.devPoeW(d,'ap')})),
+                 ...CAMS().map(d=>({d,type:'CAM',w:_pm.devPoeW(d,'cam')})),
+                 ...ACS().map(d=>({d,type:'AC',w:_pm.devPoeW(d,'ac')}))];
   snapshot();   // capture pre-assignment state so Undo reverts the whole pass
   let assigned=0;
   for(const {d,w:watt} of devices){
@@ -4168,12 +4168,31 @@ function renderCAMPanel(){
   _wireDeviceImg();
   _appendCircuitsRow();
 }
+// Read a model <select> that offers "Custom/Other": a Custom pick reveals a
+// name field whose text becomes the model. prefix is the element id stem
+// (ap uses 'ep'). Mirrors the switch panel.
+function _readModelCustom(prefix,dev){
+  const dd=document.getElementById(prefix+'-model');if(!dd)return;
+  const row=document.getElementById(prefix+'-custom-row');
+  const inp=document.getElementById(prefix+'-model-custom');
+  if(dd.value==='Custom/Other'){if(row)row.style.display='';dev.model=inp&&inp.value?inp.value:'Custom/Other';}
+  else{if(row)row.style.display='none';dev.model=dd.value;}
+}
+// Per-device PoE override: blank → model default (field removed), else a finite >=0 watts.
+function _readPoeOverride(id,dev){
+  const el=document.getElementById(id);if(!el)return;
+  const v=el.value.trim();
+  if(v===''){delete dev.poeW;return;}
+  const n=parseInt(v,10);
+  if(Number.isFinite(n)&&n>=0)dev.poeW=n;else delete dev.poeW;
+}
 function updCam(){
   const c=CAMS().find(x=>x.id===selId);if(!c)return;
   snapshotSoon();
   const prevModel=c.model;
   c.name=document.getElementById('cam-name').value||c.name;
-  c.model=document.getElementById('cam-model').value;
+  _readModelCustom('cam',c);
+  _readPoeOverride('cam-poe',c);
   c.resolution=document.getElementById('cam-res').value;
   c.ip=document.getElementById('cam-ip').value;
   c.mac=document.getElementById('cam-mac').value;
@@ -4217,7 +4236,8 @@ function updAc(){
   const ac=ACS().find(x=>x.id===selId);if(!ac)return;
   snapshotSoon();
   ac.name=document.getElementById('ac-name').value||ac.name;
-  ac.model=document.getElementById('ac-model').value;
+  _readModelCustom('ac',ac);
+  _readPoeOverride('ac-poe',ac);
   ac.ip=document.getElementById('ac-ip').value;
   ac.mac=document.getElementById('ac-mac').value;
   const prevSwId=ac.swId;
@@ -4228,7 +4248,7 @@ function updAc(){
   ac.vlan=document.getElementById('ac-vlan').value;
   readInventoryBlock(ac,'ac');
   ac.notes=document.getElementById('ac-notes').value;
-  const poeEl=document.getElementById('ac-poe-v');if(poeEl){const w=(AC_SPECS[ac.model]||{}).poeW;poeEl.textContent=w==null?'—':w+' W';}
+  const poeEl=document.getElementById('ac-poe-v');if(poeEl)poeEl.textContent=_pm.devPoeW(ac,'ac')+' W';
   const swChanged=ac.swId!==prevSwId;
   if(swChanged&&Array.isArray(ac.cableWaypoints))ac.cableWaypoints=[];
   if(ac.model)SETTINGS.lastAcModel=ac.model;
@@ -4279,7 +4299,8 @@ function updAP(){
   snapshotSoon();
   const prevModel=ap.model;
   ap.name=document.getElementById('ep-name').value||ap.name;
-  ap.model=document.getElementById('ep-model').value;
+  _readModelCustom('ep',ap);
+  _readPoeOverride('ep-poe',ap);
   ap.freq=document.getElementById('ep-freq').value;
   const patEl=document.getElementById('ep-pattern');
   if(patEl){

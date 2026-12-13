@@ -5,7 +5,7 @@
 // always has its header). The single-file downloads and the handover pack use
 // the same builders.
 
-import { apPoeW, camPoeW, acPoeW } from './planModel.js';
+import { devPoeW } from './planModel.js';
 import { ipInCidr } from './network.js';
 import { sortBySwitchPort } from './circuits.js';
 import { cableStatus, normalizeWaypoints } from './cableRun.js';
@@ -33,10 +33,10 @@ export function bomCsv({ floors, cable, cableBoxM, storageGb, retentionDays, sto
     tally.set(key, e);
   };
   for (const f of floors) {
-    // Same per-model draw as the PoE budget checks (unknown APs: 10 W).
-    for (const ap of f.APS || []) count('AP|' + (ap.model || ''), 'AP', ap.model, apPoeW(ap.model));
-    for (const c of f.CAMS || []) count('CAM|' + (c.model || ''), 'Camera', c.model, camPoeW(c.model));
-    for (const ac of f.ACS || []) count('AC|' + (ac.model || ''), 'Access', ac.model, acPoeW(ac.model));
+    // Same per-device draw as the PoE budget checks (override wins; unknown APs: 10 W).
+    for (const ap of f.APS || []) count('AP|' + (ap.model || ''), 'AP', ap.model, devPoeW(ap, 'ap'));
+    for (const c of f.CAMS || []) count('CAM|' + (c.model || ''), 'Camera', c.model, devPoeW(c, 'cam'));
+    for (const ac of f.ACS || []) count('AC|' + (ac.model || ''), 'Access', ac.model, devPoeW(ac, 'ac'));
     for (const sw of f.SWS || []) count('SW|' + (sw.model || ''), 'Switch', sw.model, 0);
   }
   /** @type {Array<Array<any>>} */

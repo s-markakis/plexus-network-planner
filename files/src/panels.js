@@ -6,7 +6,7 @@
 // through esc().
 
 import { esc } from './html.js';
-import { AP_MODEL_GROUPS, AP_COLORS, AP_PATTERN_KEYS, AP_PATTERNS, SW_MODEL_GROUPS, SW_MODELS, swPortCount, CAM_MODEL_GROUPS, AC_MODEL_GROUPS, AC_SPECS, WALL_MATERIAL_KEYS } from './constants.js';
+import { AP_MODEL_GROUPS, MODELS, AP_COLORS, AP_PATTERN_KEYS, AP_PATTERNS, SW_MODEL_GROUPS, SW_MODELS, swPortCount, CAM_MODEL_GROUPS, CAM_MODELS, AC_MODEL_GROUPS, AC_MODELS, AC_SPECS, WALL_MATERIAL_KEYS } from './constants.js';
 import { CHANNEL_WIDTHS, WALL_MATERIALS } from './geometry.js';
 import { routerWifiSpec } from './routerWifi.js';
 import { doriDistancesM, cameraBitrateMbps } from './cameras.js';
@@ -52,12 +52,18 @@ function cableRunBlock(dev, prefix) {
 /** @param {any} ap @param {PanelCtx} ctx @returns {string} */
 export function apPanelHtml(ap, ctx) {
   const mOpts=buildGroupedOptions(AP_MODEL_GROUPS,ap.model||'U6 Pro');
+  const apCustom=!MODELS.includes(ap.model||'');
   const realR=Math.round(ap.r*ctx.mPerPx);
   return `
     ${ctx.deviceImageBlock(ap,'ap')}
     <div class="ep-section">Identity</div>
     <div class="ep-row"><label class="ep-lbl">Name</label><input class="ep-in" id="ep-name" value="${esc(ap.name)}" data-input-action="upd-ap"/></div>
     <div class="ep-row"><label class="ep-lbl">AP Model</label><select class="ep-sel" id="ep-model" data-input-action="upd-ap">${mOpts}</select></div>
+    <div class="ep-row" id="ep-custom-row" style="${apCustom?'':'display:none'}">
+      <label class="ep-lbl">Custom Model Name</label>
+      <input class="ep-in" id="ep-model-custom" value="${apCustom?esc(ap.model||''):''}" data-input-action="upd-ap" placeholder="Enter model name"/>
+    </div>
+    <div class="ep-row"><label class="ep-lbl">PoE draw (W)</label><input class="ep-in ep-mono" id="ep-poe" type="number" min="0" value="${Number.isFinite(ap.poeW)?ap.poeW:''}" data-input-action="upd-ap" placeholder="auto (model default)" title="Override the PoE draw for custom gear. Blank = model default."/></div>
     <div class="ep-row"><label class="ep-lbl">Frequency</label>
       <select class="ep-sel" id="ep-freq" data-input-action="upd-ap">
         <option ${ap.freq==='2.4 / 5 GHz'?'selected':''}>2.4 / 5 GHz</option>
@@ -210,6 +216,7 @@ export function swPanelHtml(sw, ctx) {
 /** @param {any} c @param {PanelCtx} ctx @returns {string} */
 export function camPanelHtml(c, ctx) {
   const mOpts=buildGroupedOptions(CAM_MODEL_GROUPS,c.model||'G4 Pro');
+  const camCustom=!CAM_MODELS.includes(c.model||'');
   const realR=Math.round((c.range||80)*ctx.mPerPx);
   const swOptions=ctx.switches.map(sw=>`<option value="${esc(sw.id)}"${sw.id===c.swId?' selected':''}>${esc(sw.name)} · ${esc(sw.model||'')}</option>`).join('');
   return `
@@ -217,6 +224,11 @@ export function camPanelHtml(c, ctx) {
     <div class="ep-section">Identity</div>
     <div class="ep-row"><label class="ep-lbl">Name</label><input class="ep-in" id="cam-name" value="${esc(c.name)}" data-input-action="upd-cam"/></div>
     <div class="ep-row"><label class="ep-lbl">Model</label><select class="ep-sel" id="cam-model" data-input-action="upd-cam">${mOpts}</select></div>
+    <div class="ep-row" id="cam-custom-row" style="${camCustom?'':'display:none'}">
+      <label class="ep-lbl">Custom Model Name</label>
+      <input class="ep-in" id="cam-model-custom" value="${camCustom?esc(c.model||''):''}" data-input-action="upd-cam" placeholder="Enter model name"/>
+    </div>
+    <div class="ep-row"><label class="ep-lbl">PoE draw (W)</label><input class="ep-in ep-mono" id="cam-poe" type="number" min="0" value="${Number.isFinite(c.poeW)?c.poeW:''}" data-input-action="upd-cam" placeholder="auto (model default)" title="Override the PoE draw for custom gear. Blank = model default."/></div>
     <div class="ep-row"><label class="ep-lbl">Resolution</label>
       <select class="ep-sel" id="cam-res" data-input-action="upd-cam">
         ${['8MP','4K','5MP','4MP','2MP','12MP','1080p','720p'].map(r=>`<option${c.resolution===r?' selected':''}>${r}</option>`).join('')}
@@ -279,15 +291,21 @@ export function camPanelHtml(c, ctx) {
  * PoE/network wiring and a cable run only. @param {any} ac @param {PanelCtx} ctx */
 export function acPanelHtml(ac, ctx) {
   const mOpts=buildGroupedOptions(AC_MODEL_GROUPS,ac.model||'UA-G2');
+  const acCustom=!AC_MODELS.includes(ac.model||'');
   const poeW=(AC_SPECS[ac.model]||{}).poeW;
+  const acEffW=Number.isFinite(ac.poeW)&&ac.poeW>=0?ac.poeW:(poeW??5);
   const swOptions=ctx.switches.map(sw=>`<option value="${esc(sw.id)}"${sw.id===ac.swId?' selected':''}>${esc(sw.name)} · ${esc(sw.model||'')}</option>`).join('');
   return `
     ${ctx.deviceImageBlock(ac,'ac')}
     <div class="ep-section">Identity</div>
     <div class="ep-row"><label class="ep-lbl">Name</label><input class="ep-in" id="ac-name" value="${esc(ac.name)}" data-input-action="upd-ac"/></div>
     <div class="ep-row"><label class="ep-lbl">Model</label><select class="ep-sel" id="ac-model" data-input-action="upd-ac">${mOpts}</select></div>
+    <div class="ep-row" id="ac-custom-row" style="${acCustom?'':'display:none'}">
+      <label class="ep-lbl">Custom Model Name</label>
+      <input class="ep-in" id="ac-model-custom" value="${acCustom?esc(ac.model||''):''}" data-input-action="upd-ac" placeholder="Enter model name"/>
+    </div>
     <div class="ep-section">Network / PoE</div>
-    <div class="ep-row"><label class="ep-lbl">PoE draw</label><span class="ep-rng-val" id="ac-poe-v">${poeW==null?'—':poeW+' W'}</span></div>
+    <div class="ep-row"><label class="ep-lbl">PoE draw (W)</label><input class="ep-in ep-mono" id="ac-poe" type="number" min="0" value="${Number.isFinite(ac.poeW)?ac.poeW:''}" data-input-action="upd-ac" placeholder="${poeW==null?'auto':poeW}" title="Override the PoE draw for custom gear. Blank = model default."/><span class="ep-rng-val" id="ac-poe-v">${acEffW} W</span></div>
     <div class="ep-row"><label class="ep-lbl">IP Address</label><input class="ep-in ep-mono" id="ac-ip" value="${esc(ac.ip||'')}" data-input-action="upd-ac" placeholder="192.168.1.x"/><button class="btn" style="flex:0 0 auto;padding:4px 8px" data-action="suggest-ip-ac" title="Suggest next free IP in this device's VLAN subnet">IP+</button></div>
     <div class="ep-row"><label class="ep-lbl">MAC Address</label><input class="ep-in ep-mono" id="ac-mac" value="${esc(ac.mac||'')}" data-input-action="upd-ac" placeholder="aa:bb:cc:dd:ee:ff"/></div>
     <div class="ep-row"><label class="ep-lbl">Switch</label>
