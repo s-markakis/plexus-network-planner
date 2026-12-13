@@ -44,6 +44,7 @@ import {
   WALL_MATERIAL_KEYS, AP_COLORS,
   AP_PATTERNS, AP_PATTERN_KEYS, AP_POE_W,
   CAM_MODEL_GROUPS, CAM_MODELS, CAM_SPECS,
+  AC_MODEL_GROUPS, AC_MODELS, AC_SPECS,
   HEATMAP_STOPS, HEATMAP_MODES, HEATMAP_MODE_KEYS,
   REGULATORY_REGIONS, REGULATORY_REGION_KEYS, DEFAULT_REGULATORY_REGION,
   PROPAGATION_MODELS, PROPAGATION_MODEL_KEYS,
@@ -52,7 +53,8 @@ import {
   MODEL_IMAGE_PLACEHOLDERS, modelImageUrl, MODEL_IMAGES,
   DEVICE_STATUSES, DEVICE_STATUS_META,
 } from './src/constants.js';
-import {runLengthM,analyzeLoad,nextFreeIp as netNextFreeIp,ipInCidr,subnetUsage,airtimeUtilization} from './src/network.js';
+import {analyzeLoad,nextFreeIp as netNextFreeIp,ipInCidr,subnetUsage,airtimeUtilization} from './src/network.js';
+import {routePoints,routeLengthM,insertWaypoint} from './src/cableRun.js';
 import {formatName,nameMatches,patternHasNumber} from './src/naming.js';
 import {zipStore} from './src/zip.js';
 import {collectCreds,stripCredsReplacer,attachCreds,hasPlaintextPasswords} from './src/credsVault.js';
@@ -101,8 +103,8 @@ import {applyUnifiDevices,unifiChannelPlan} from './src/unifiSync.js';
 import {settingsForm,SETTINGS_STRING_KEYS,SETTINGS_NUMBER_KEYS,SETTINGS_BOOL_KEYS} from './src/settingsUI.js';
 import {revisionsEl} from './src/revisionsUI.js';
 import * as _pb from './src/panelBlocks.js';
-import {apPanelHtml,swPanelHtml,camPanelHtml,wallPanelHtml,dzPanelHtml} from './src/panels.js';
-import {renderAPLayer,renderDZLayer,renderCableLayer,renderCAMLayer,renderSWLayer,renderAnnoLayer,renderSampleLayer,renderWallLayer,renderClientLayer,renderRoamingLayer,renderChannelOverlapLayer,renderOverlapZoneLayer,renderGridLayer} from './src/mapLayers.js';
+import {apPanelHtml,swPanelHtml,camPanelHtml,acPanelHtml,wallPanelHtml,dzPanelHtml} from './src/panels.js';
+import {renderAPLayer,renderDZLayer,renderCableLayer,renderCAMLayer,renderACLayer,renderSWLayer,renderAnnoLayer,renderSampleLayer,renderWallLayer,renderClientLayer,renderRoamingLayer,renderChannelOverlapLayer,renderOverlapZoneLayer,renderGridLayer} from './src/mapLayers.js';
 const {credsBlock,inventoryBlock,portOptions,portControl,statusOptions,buildGroupedOptions,CRED_PROTOS}=_pb;
 import {remoteImageHosts,stripRemoteImages} from './src/remoteImages.js';
 import {evaluatePolicies} from './src/policy.js';
@@ -313,6 +315,7 @@ const DZS=()=>F().DZS;
 const SWS=()=>F().SWS;
 const WALLS=()=>F().WALLS||(F().WALLS=[]);
 const CAMS=()=>F().CAMS||(F().CAMS=[]);
+const ACS=()=>F().ACS||(F().ACS=[]);
 const CLIENTS=()=>F().CLIENTS||(F().CLIENTS=[]);
 const ANNOS=()=>F().ANNOS||(F().ANNOS=[]);
 const SAMPLES=()=>F().SAMPLES||(F().SAMPLES=[]);
@@ -331,6 +334,7 @@ const svgLayer=document.getElementById('sl');
 const apLayer=document.getElementById('ap-layer'),dzLayer=document.getElementById('dz-layer');
 const swLayer=document.getElementById('sw-layer');
 const camLayer=document.getElementById('cam-layer');
+const acLayer=document.getElementById('ac-layer');
 const olLayer=document.getElementById('ol-layer'),heatLayer=document.getElementById('heat-layer');
 const heatCanvas=document.getElementById('heat-canvas');
 const gridLayer=document.getElementById('grid-layer');
@@ -343,7 +347,7 @@ const chOverlapLayer=document.getElementById('ch-overlap-layer');
 const _layerCtx={
   doc:document,
   get w(){return mapImg.naturalWidth;},get h(){return mapImg.naturalHeight;},
-  get aps(){return APS();},get rfAps(){return rfAps(F());},get sws(){return SWS();},get cams(){return CAMS();},get dzs(){return DZS();},get walls(){return WALLS();},
+  get aps(){return APS();},get rfAps(){return rfAps(F());},get sws(){return SWS();},get cams(){return CAMS();},get acs(){return ACS();},get dzs(){return DZS();},get walls(){return WALLS();},
   get settings(){return SETTINGS;},
   get scaleM(){return scaleM;},get mPerPx(){return scaleM/100;},get floorScaleM(){return F().scaleM;},
   get zoom(){return scale;},get routingFactor(){return routingFactor();},
@@ -356,6 +360,30 @@ const _layerCtx={
   onWallPointerDown(w,e){if(mode==='sel'){e.stopPropagation();sel(w.id,'wall');}},
   // An end handle of the selected wall: reshape by dragging (undoable).
   onWallVertexDown(w,endpoint,e){e.stopPropagation();wallVertDrag={wallId:w.id,endpoint};snapshot();},
+  // Click the selected run's line to add a bend at that point.
+  onCableInsert(dev,type,e){
+    if(mode!=='sel')return;
+    e.stopPropagation();
+    const sw=SWS().find(s=>s.id===dev.swId)||findSwitchAnywhere(dev.swId);
+    if(!sw)return;
+    const imgW=mapImg.naturalWidth||1,imgH=mapImg.naturalHeight||1;
+    const p=vpToImg(e.clientX,e.clientY);
+    const fx=Math.max(0,Math.min(1,p.x/imgW)),fy=Math.max(0,Math.min(1,p.y/imgH));
+    snapshot();
+    dev.cableWaypoints=insertWaypoint(dev,sw,fx,fy,imgW,imgH);
+    render();
+    if(type==='ap')renderAPPanel();else if(type==='cam')renderCAMPanel();else if(type==='ac')renderACPanel();
+  },
+  // A bend handle of the selected run: drag to move, double-click to remove.
+  onCableVertexDown(dev,type,index,e){e.stopPropagation();cableVertDrag={type,id:dev.id,index};snapshot();},
+  onCableVertexRemove(dev,type,index,e){
+    e.stopPropagation();e.preventDefault();
+    if(!Array.isArray(dev.cableWaypoints))return;
+    snapshot();
+    dev.cableWaypoints.splice(index,1);
+    render();
+    if(type==='ap')renderAPPanel();else if(type==='cam')renderCAMPanel();else if(type==='ac')renderACPanel();
+  },
   isSelected:(id,type)=>isSelected(id,type),statusDimmed:d=>statusDimmed(d),vlanColor:v=>vlanColor(v),
   hexToRgba:(c,a)=>hexToRgba(c,a),tInk:a=>tInk(a),tBg:a=>tBg(a),
   getCoveragePath:ap=>getCoveragePath(ap),getInnerCoveragePath:ap=>getInnerCoveragePath(ap),
@@ -624,8 +652,8 @@ function autoPlaceAPs(){
     if(SWS().length){
       let ports=0,portsKnown=true,budget=0;
       for(const sw of SWS()){const p=sw.ports||swPortCount(sw.model);if(p==null)portsKnown=false;else ports+=p;budget+=sw.poeBudget||0;}
-      const devCount=APS().length+CAMS().length;
-      const draw=APS().reduce((n,a)=>n+_pm.apPoeW(a.model),0)+CAMS().reduce((n,c)=>n+_pm.camPoeW(c.model),0);
+      const devCount=APS().length+CAMS().length+ACS().length;
+      const draw=APS().reduce((n,a)=>n+_pm.devPoeW(a,'ap'),0)+CAMS().reduce((n,c)=>n+_pm.devPoeW(c,'cam'),0)+ACS().reduce((n,c)=>n+_pm.devPoeW(c,'ac'),0);
       const issues=[];
       if(portsKnown && devCount>ports)issues.push(`${devCount} devices vs ${ports} ports`);
       if(budget>0 && draw>budget)issues.push(`${draw.toFixed(0)} W vs ${budget} W PoE`);
@@ -651,7 +679,7 @@ function routingFactor(){const f=parseFloat(SETTINGS.cableRoutingFactor);return 
 function cableRunM(dev,sw,floor){
   const f=floor||F();
   const {w,h}=floorDims(f);
-  return runLengthM(dev.fx,dev.fy,sw.fx,sw.fy,w,h,(f.scaleM)||100,routingFactor());
+  return routeLengthM(routePoints(dev,sw),w,h,(f.scaleM)||100,routingFactor());
 }
 // Natural pixel size of each floor's plan image, keyed by image. Positions are
 // fractions and scaleM is metres per 100 px *of that floor's own image*, so a
@@ -707,7 +735,7 @@ function nextFreeIp(dev){
   // to ./src/network.js (nextFreeIp).
   const used=[];
   for(const f of FLOORS){
-    for(const list of [f.APS,f.CAMS,f.SWS])for(const d of (list||[]))if(d.ip)used.push(String(d.ip).trim());
+    for(const list of [f.APS,f.CAMS,f.ACS,f.SWS])for(const d of (list||[]))if(d.ip)used.push(String(d.ip).trim());
   }
   return netNextFreeIp(cidr,used);
 }
@@ -813,18 +841,19 @@ function devSwitchPorts(dev){
 }
 // Fill a device's IP with the next free address in its VLAN subnet.
 function suggestIp(type){
-  const list=type==='cam'?CAMS():APS();
+  const list=type==='cam'?CAMS():type==='ac'?ACS():APS();
   const d=list.find(x=>x.id===selId);if(!d)return;
   if(!vlanById(d.vlan)){toast('Set this device’s VLAN first (see Settings → VLANs)');return;}
   const ip=nextFreeIp(d);
   if(!ip){toast('No subnet on that VLAN, or its range is full');return;}
   snapshot();d.ip=ip;
   render();renderList();
-  if(type==='cam')renderCAMPanel();else renderAPPanel();
+  if(type==='cam')renderCAMPanel();else if(type==='ac')renderACPanel();else renderAPPanel();
 }
 // Edit a device's port from the switch-side port map.
 function updSwPort(el){
-  const list=el.dataset.devType==='cam'?CAMS():APS();
+  const dt=el.dataset.devType;
+  const list=dt==='cam'?CAMS():dt==='ac'?ACS():APS();
   const d=list.find(x=>x.id===el.dataset.devId);if(!d)return;
   snapshotSoon();
   d.port=el.value;
@@ -868,7 +897,7 @@ function autoRenameDevices(){
   snapshot();
   let n=0;
   FLOORS.forEach((f,floorIdx)=>{
-    for(const [list,type] of [[f.APS,'AP'],[f.CAMS,'CAM'],[f.SWS,'SW']]){
+    for(const [list,type] of [[f.APS,'AP'],[f.CAMS,'CAM'],[f.ACS,'AC'],[f.SWS,'SW']]){
       (list||[]).forEach((dev,i)=>{
         const name=formatName(pattern,{...namingCtx(type,floorIdx),n:i+1});
         if(dev.name!==name){dev.name=name;n++;}
@@ -901,8 +930,9 @@ function autoAssignSwitches(){
     const a=analyzeSwitch(sw);
     return [sw.id,{sw,draw:0,used:0,budget:a.budget,ports:a.ports,swCls:a.swCls}];
   }));
-  const devices=[...APS().map(d=>({d,type:'AP',w:_pm.apPoeW(d.model)})),
-                 ...CAMS().map(d=>({d,type:'CAM',w:_pm.camPoeW(d.model)}))];
+  const devices=[...APS().map(d=>({d,type:'AP',w:_pm.devPoeW(d,'ap')})),
+                 ...CAMS().map(d=>({d,type:'CAM',w:_pm.devPoeW(d,'cam')})),
+                 ...ACS().map(d=>({d,type:'AC',w:_pm.devPoeW(d,'ac')}))];
   snapshot();   // capture pre-assignment state so Undo reverts the whole pass
   let assigned=0;
   for(const {d,w:watt} of devices){
@@ -1255,7 +1285,7 @@ function importEsxFile(input){
       // Into an untouched project (one empty floor, no plan): replace it rather
       // than leave a blank "Floor 1" in front of the imported floors.
       const f0=FLOORS[0];
-      const blank=FLOORS.length===1&&f0&&!f0.img&&!f0.imgId&&!['APS','SWS','CAMS','WALLS','DZS','ANNOS','SAMPLES','CLIENTS'].some(k=>(f0[k]||[]).length);
+      const blank=FLOORS.length===1&&f0&&!f0.img&&!f0.imgId&&!['APS','SWS','CAMS','ACS','WALLS','DZS','ANNOS','SAMPLES','CLIENTS'].some(k=>(f0[k]||[]).length);
       // Build the new floors aside and swap them in at the end, in one step:
       // the image reads below are async, and renders / autosaves that run in
       // between must never see an empty (or half-built) floor list.
@@ -1510,7 +1540,7 @@ async function _buildProjectText(){
     if(f.imgId&&!f.img){const data=await inlineFor(f.imgId);if(data)out.img=data;}
     // Inline uploaded device images too, so the project file is fully
     // self-contained and portable between technicians' laptops.
-    for(const key of ['APS','CAMS','SWS']){
+    for(const key of ['APS','CAMS','ACS','SWS']){
       if(!Array.isArray(out[key]))continue;
       out[key]=await Promise.all(out[key].map(async it=>{
         if(it&&it.imgId&&!it.img){const data=await inlineFor(it.imgId);if(data)return {...it,img:data};}
@@ -1796,7 +1826,7 @@ viewport.addEventListener('pointerdown',e=>{
     return;
   }
   // Left-click on empty canvas in select mode — start a marquee drag.
-  if(e.button===0&&mode==='sel'&&!e.target.closest('.ap-grp,.dz-grp,.sw-grp,.cam-grp,.cam-lens,.wall-line,.wall-vert')){
+  if(e.button===0&&mode==='sel'&&!e.target.closest('.ap-grp,.dz-grp,.sw-grp,.cam-grp,.cam-lens,.wall-line,.wall-vert,.cable-line,.cable-vert')){
     startMarquee(e.clientX,e.clientY,e.shiftKey);
   }
 });
@@ -1816,10 +1846,13 @@ viewport.addEventListener('contextmenu',e=>{
     if(id)openItemContextMenu('cam',id,e.clientX,e.clientY);
     return;
   }
+  const acGroup=e.target.closest('.ac-grp');
+  if(acGroup){openItemContextMenu('ac',acGroup.dataset.id,e.clientX,e.clientY);return;}
 });
 document.addEventListener('pointermove',e=>{
   if(panning){_viewFitted=false;panX=panPrevX+(e.clientX-panStartX);panY=panPrevY+(e.clientY-panStartY);applyT();return;}
   if(wallVertDrag){updateWallVertex(e.clientX,e.clientY);return;}
+  if(cableVertDrag){updateCableVertex(e.clientX,e.clientY);return;}
   if(marqueeDrag){updateMarquee(e.clientX,e.clientY);return;}
   if(dragId)doDrag(e.clientX,e.clientY);
   if(resId)doResize(e.clientX);
@@ -1835,10 +1868,11 @@ document.addEventListener('pointerup',()=>{
   activePointers=Math.max(0,activePointers-1);
   panning=false;viewport.classList.remove('cur-grabbing');
   if(wallVertDrag){wallVertDrag=null;render();calcCoverage();}
+  if(cableVertDrag){cableVertDrag=null;render();}
   if(marqueeDrag){finishMarquee();}
   endDrag();resId=null;
 });
-document.addEventListener('pointercancel',()=>{activePointers=0;panning=false;viewport.classList.remove('cur-grabbing');wallVertDrag=null;if(marqueeDrag)finishMarquee();endDrag();resId=null;});
+document.addEventListener('pointercancel',()=>{activePointers=0;panning=false;viewport.classList.remove('cur-grabbing');wallVertDrag=null;cableVertDrag=null;if(marqueeDrag)finishMarquee();endDrag();resId=null;});
 
 let lastPD=0;
 viewport.addEventListener('touchstart',e=>{if(e.touches.length===2)lastPD=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);},{passive:true});
@@ -1976,8 +2010,8 @@ function setMode(m){
   if(m!=='wall'){wallStart=null;wallHover=null;renderWallPreview();}
   // Clear annotation drag when leaving annotation mode
   if(m!=='anno'){annoStart=null;annoHover=null;renderAnnoPreview();}
-  ['add','sel','dz','sw','cam','client','ruler','wall','anno','survey','sim'].forEach(mm=>document.getElementById('btn-'+mm)?.classList.toggle('active',mm===m));
-  viewport.className=m==='sel'?'':(m==='dz'||m==='sw'||m==='cam'||m==='client')?'cur-cell':'cur-cross';
+  ['add','sel','dz','sw','cam','ac','client','ruler','wall','anno','survey','sim'].forEach(mm=>document.getElementById('btn-'+mm)?.classList.toggle('active',mm===m));
+  viewport.className=m==='sel'?'':(m==='dz'||m==='sw'||m==='cam'||m==='ac'||m==='client')?'cur-cell':'cur-cross';
   toggleSimPanel(m==='sim');
   // In client mode, let clicks fall through AP coverage rings so a client can be
   // dropped inside coverage (where it actually associates). CSS gates on this.
@@ -2073,7 +2107,7 @@ function _circuits(){return SETTINGS&&Array.isArray(SETTINGS.circuits)?SETTINGS.
 // alias DEFAULT_SETTINGS.
 // The device panel's circuit count and any traced path follow the change.
 function _setCircuits(c){snapshot();SETTINGS.circuits=c.slice();autosave();if(_isCktDevice(selType))renderRP();if(_cktHighlight)render();}
-const _isCktDevice=t=>t==='ap'||t==='cam'||t==='sw';
+const _isCktDevice=t=>t==='ap'||t==='cam'||t==='ac'||t==='sw';
 
 // Hop photos: downscaled (a patch panel's labels must stay readable, so larger
 // than a device thumbnail) and kept in IndexedDB like device images.
@@ -2239,7 +2273,7 @@ async function _loadProjectObject(obj,okMsg){
 // policies and naming (./src/siteTemplates.js). Replaces what is on screen.
 function showTemplates(){
   const wrap=document.createElement('div');wrap.className='tpl-list';
-  const hasWork=FLOORS.some(f=>(f.APS?.length||f.DZS?.length||f.SWS?.length||f.CAMS?.length||(f.WALLS&&f.WALLS.length)||f.img||f.imgId));
+  const hasWork=FLOORS.some(f=>(f.APS?.length||f.DZS?.length||f.SWS?.length||f.CAMS?.length||f.ACS?.length||(f.WALLS&&f.WALLS.length)||f.img||f.imgId));
   if(hasWork){
     const warn=document.createElement('div');warn.className='ep-hint';
     warn.textContent='Starting from a template replaces the plan on screen. Save your work first if you need it.';
@@ -2436,6 +2470,17 @@ viewport.addEventListener('click',e=>{
       ip:'',mac:'',swId:'',port:'',vlan:'',notes:'',color:'',locked:false,
     });
     sel(id,'cam');setMode('sel');render();renderList();toast('Camera placed — set heading in panel');
+  }else if(mode==='ac'){
+    snapshot();
+    const id='ac'+nid++;
+    const num=nextNameSuffix(ACS(),/^AC-(\d+)/);
+    const model=SETTINGS.lastAcModel&&AC_SPECS[SETTINGS.lastAcModel]?SETTINGS.lastAcModel:'UA-G2';
+    ACS().push({
+      id,name:'AC-'+String(num).padStart(2,'0'),model,
+      fx,fy,
+      ip:'',mac:'',swId:'',port:'',vlan:'',notes:'',locked:false,
+    });
+    sel(id,'ac');setMode('sel');render();renderList();toast('Access device placed — wire it to a switch in the panel');
   }else if(mode==='client'){
     snapshot();
     const id='cl'+nid++;
@@ -2506,6 +2551,7 @@ function getItemBounds(type,id){
   if(type==='dz'){const dz=DZS().find(a=>a.id===id);return dz?{x:dz.fx*w-dz.r,y:dz.fy*h-dz.r,w:dz.r*2,h:dz.r*2}:null;}
   if(type==='sw'){const sw=SWS().find(a=>a.id===id);if(!sw)return null;const sz=sw.size||22;return {x:sw.fx*w-sz,y:sw.fy*h-sz*.6,w:sz*2,h:sz*1.2};}
   if(type==='cam'){const c=CAMS().find(a=>a.id===id);if(!c)return null;const r=c.range||80;return {x:c.fx*w-r,y:c.fy*h-r,w:r*2,h:r*2};}
+  if(type==='ac'){const c=ACS().find(a=>a.id===id);if(!c)return null;const sz=c.size||18;return {x:c.fx*w-sz,y:c.fy*h-sz,w:sz*2,h:sz*2};}
   if(type==='client'){const c=CLIENTS().find(a=>a.id===id);if(!c)return null;return {x:c.fx*w-12,y:c.fy*h-12,w:24,h:24};}
   if(type==='wall'){const wl=WALLS().find(a=>a.id===id);if(!wl)return null;const p=_wallPx(wl);const x=Math.min(p.x1,p.x2),y=Math.min(p.y1,p.y2);return {x,y,w:Math.abs(p.x2-p.x1)+1,h:Math.abs(p.y2-p.y1)+1};}
   return null;
@@ -2677,6 +2723,7 @@ function finishMarquee(){
   for(const ap of APS()) if(inside(ap.fx,ap.fy))selection.add(_selKey(ap.id,'ap'));
   for(const sw of SWS()) if(inside(sw.fx,sw.fy))selection.add(_selKey(sw.id,'sw'));
   for(const c  of CAMS())if(inside(c.fx,c.fy)) selection.add(_selKey(c.id,'cam'));
+  for(const c  of ACS()) if(inside(c.fx,c.fy)) selection.add(_selKey(c.id,'ac'));
   for(const dz of DZS()) if(inside(dz.fx,dz.fy))selection.add(_selKey(dz.id,'dz'));
   // Promote the first one we found as primary, so a properties panel renders.
   const first=selection.values().next().value;
@@ -2693,7 +2740,7 @@ function deleteSelection(){
   // Iterate over a snapshot so we can mutate the underlying arrays freely.
   const targets=Array.from(selection,k=>{const i=k.indexOf(':');return {type:k.slice(0,i),id:k.slice(i+1)};});
   for(const t of targets){
-    const list=t.type==='ap'?APS():t.type==='dz'?DZS():t.type==='sw'?SWS():t.type==='cam'?CAMS():t.type==='wall'?WALLS():null;
+    const list=t.type==='ap'?APS():t.type==='dz'?DZS():t.type==='sw'?SWS():t.type==='cam'?CAMS():t.type==='ac'?ACS():t.type==='wall'?WALLS():null;
     if(!list)continue;
     const idx=list.findIndex(x=>x.id===t.id);
     if(idx>=0)list.splice(idx,1);
@@ -2702,6 +2749,27 @@ function deleteSelection(){
   invalidateCoverageCache();
   render();renderList();renderRP();calcCoverage();
   toast(`Deleted ${targets.length} item${targets.length===1?'':'s'}`);
+}
+// A cable bend being dragged: {type:'ap'|'cam', id, index into cableWaypoints}.
+let cableVertDrag=null;
+function updateCableVertex(cx,cy){
+  if(!cableVertDrag)return;
+  const _vlist=cableVertDrag.type==='ap'?APS():cableVertDrag.type==='cam'?CAMS():cableVertDrag.type==='ac'?ACS():null;
+  const dev=_vlist&&_vlist.find(a=>a.id===cableVertDrag.id);
+  if(!dev||!Array.isArray(dev.cableWaypoints)||!dev.cableWaypoints[cableVertDrag.index])return;
+  const imgW=mapImg.naturalWidth||1,imgH=mapImg.naturalHeight||1;
+  const p=vpToImg(cx,cy);
+  dev.cableWaypoints[cableVertDrag.index]={fx:Math.max(0,Math.min(1,p.x/imgW)),fy:Math.max(0,Math.min(1,p.y/imgH))};
+  render();
+}
+// Clear a selected run's bends (the panel's "Straighten run" button).
+function straightenCable(){
+  const d=_selectedDevice();
+  if(!d||!Array.isArray(d.cableWaypoints)||!d.cableWaypoints.length)return;
+  snapshot();
+  d.cableWaypoints=[];
+  render();
+  if(selType==='ap')renderAPPanel();else if(selType==='cam')renderCAMPanel();
 }
 function updateWallVertex(cx,cy){
   if(!wallVertDrag)return;
@@ -2845,6 +2913,7 @@ function toggleLock(){
   else if(selType==='dz'){const dz=DZS().find(a=>a.id===selId);if(dz){dz.locked=!dz.locked;render();renderList();renderRP();}}
   else if(selType==='sw'){const sw=SWS().find(a=>a.id===selId);if(sw){sw.locked=!sw.locked;render();renderList();renderRP();}}
   else if(selType==='cam'){const c=CAMS().find(a=>a.id===selId);if(c){c.locked=!c.locked;render();renderList();renderRP();}}
+  else if(selType==='ac'){const c=ACS().find(a=>a.id===selId);if(c){c.locked=!c.locked;render();renderList();renderRP();}}
 }
 
 // ═══ RENDER ═══════════════════════════════════════
@@ -2865,6 +2934,7 @@ function renderCables(){renderCableLayer(cableLayer,_layerCtx);}
 // the cone around the position. 360° fisheye cameras get a ring instead.
 // Wedge (or full-circle) path for a camera's view area.
 function renderCAMs(){renderCAMLayer(camLayer,_layerCtx);}
+function renderACs(){renderACLayer(acLayer,_layerCtx);}
 
 function renderSWs(){renderSWLayer(swLayer,_layerCtx);}
 
@@ -3462,7 +3532,7 @@ function showInventory(){
       closeModal();
       if(floorIdx!==curFloor)switchFloor(floorIdx);
       setMode('sel');
-      const kind={AP:'ap',CAM:'cam',SW:'sw'}[type];
+      const kind={AP:'ap',CAM:'cam',SW:'sw',AC:'ac'}[type];
       // The floor image loads async on a switch — give it a beat before zooming.
       setTimeout(()=>sel(dev.id,kind,{zoom:true}),floorIdx!==curFloor?250:0);
     },
@@ -3561,7 +3631,7 @@ function showPluginCatalogDialog(){
 
 function renderGrid(){renderGridLayer(gridLayer,_layerCtx);}
 
-function render(){_resetThemeCache();renderGrid();renderHeat();renderRoaming();renderOL();renderWalls();renderCables();renderSWs();renderAPs();renderCAMs();renderClients();renderDZs();renderChannelOverlap();renderAnnotations();renderSamples();renderAnnoPreview();renderRuler();renderCircuitHighlight();updateCnt();updateApStickReadout();updateVlanLegend();}
+function render(){_resetThemeCache();renderGrid();renderHeat();renderRoaming();renderOL();renderWalls();renderCables();renderSWs();renderAPs();renderCAMs();renderACs();renderClients();renderDZs();renderChannelOverlap();renderAnnotations();renderSamples();renderAnnoPreview();renderRuler();renderCircuitHighlight();updateCnt();updateApStickReadout();updateVlanLegend();}
 
 // Wireless clients: a dot per client with a dashed line to the AP it associates
 // to (strongest wall-aware signal), labelled with the RSSI — the RF→sim bridge
@@ -3613,6 +3683,7 @@ function doDrag(cx,cy){
   else if(dragType==='dz')item=DZS().find(a=>a.id===dragId);
   else if(dragType==='sw')item=SWS().find(a=>a.id===dragId);
   else if(dragType==='cam')item=CAMS().find(a=>a.id===dragId);
+  else if(dragType==='ac')item=ACS().find(a=>a.id===dragId);
   else if(dragType==='client')item=CLIENTS().find(a=>a.id===dragId);
   if(!item)return;
   item.fx=fx;item.fy=fy;
@@ -3627,7 +3698,7 @@ function doDrag(cx,cy){
   }
   // Camera drags always do a full re-render so the cone updates with the
   // new position. Other types use a cheap transform on the existing group.
-  if(dragType==='cam'||dragType==='client'){render();return;} // re-render so the association line follows
+  if(dragType==='cam'||dragType==='ac'||dragType==='client'){render();return;} // re-render so the association line follows
   const layer=dragType==='ap'?apLayer:dragType==='dz'?dzLayer:swLayer;
   const grp=layer.querySelector(`[data-id="${CSS.escape(dragId)}"]`);
   if(grp){
@@ -3645,7 +3716,7 @@ function endDrag(){
   if(!dragId)return;
   // Clear the per-element transform and do one full render so the item's real
   // coords (now updated on the data) are reflected everywhere.
-  const layer=dragType==='ap'?apLayer:dragType==='dz'?dzLayer:dragType==='sw'?swLayer:dragType==='cam'?camLayer:null;
+  const layer=dragType==='ap'?apLayer:dragType==='dz'?dzLayer:dragType==='sw'?swLayer:dragType==='cam'?camLayer:dragType==='ac'?acLayer:null;
   if(layer){const grp=layer.querySelector(`[data-id="${CSS.escape(dragId)}"]`);if(grp)grp.removeAttribute('transform');}
   if(dragType==='ap')invalidateCoverageCache();
   // AP-on-stick: clear the live coverage readout.
@@ -3771,6 +3842,7 @@ function renderMM(){}
 function _selectedDevice(){
   if(selType==='ap')return APS().find(a=>a.id===selId);
   if(selType==='cam')return CAMS().find(a=>a.id===selId);
+  if(selType==='ac')return ACS().find(a=>a.id===selId);
   if(selType==='sw')return SWS().find(a=>a.id===selId);
   return null;
 }
@@ -3965,7 +4037,7 @@ function _applyDeviceImageFile(file){
     }catch{
       item.imgId='';item.imageUrl=dataUrl;
     }
-    if(selType==='ap')renderAPPanel();else if(selType==='cam')renderCAMPanel();else if(selType==='sw')renderSWPanel();
+    if(selType==='ap')renderAPPanel();else if(selType==='cam')renderCAMPanel();else if(selType==='ac')renderACPanel();else if(selType==='sw')renderSWPanel();
     render();renderList();
   };
   img.onerror=()=>{URL.revokeObjectURL(objUrl);alert('Could not read that image.');};
@@ -3984,7 +4056,7 @@ function clearDeviceImage(){
   snapshot();
   if(item.imgId){const old=item.imgId;item.imgId='';_releaseImage(old);}
   item.imageUrl='';
-  if(selType==='ap')renderAPPanel();else if(selType==='cam')renderCAMPanel();else if(selType==='sw')renderSWPanel();
+  if(selType==='ap')renderAPPanel();else if(selType==='cam')renderCAMPanel();else if(selType==='ac')renderACPanel();else if(selType==='sw')renderSWPanel();
   render();renderList();
 }
 
@@ -3994,7 +4066,7 @@ function clearDeviceImage(){
 async function preloadDeviceImages(){
   const ids=new Set();
   for(const f of (FLOORS||[])){
-    for(const arr of [f.APS,f.CAMS,f.SWS]){
+    for(const arr of [f.APS,f.CAMS,f.ACS,f.SWS]){
       for(const it of (arr||[]))if(it&&it.imgId&&!_imgCache.has(it.imgId))ids.add(it.imgId);
     }
   }
@@ -4023,7 +4095,7 @@ async function _rehydrateImages(){
   };
   for(const f of (FLOORS||[])){
     await promote(f);
-    for(const key of ['APS','CAMS','SWS'])for(const it of (f[key]||[]))await promote(it);
+    for(const key of ['APS','CAMS','ACS','SWS'])for(const it of (f[key]||[]))await promote(it);
   }
   // Hop photos (patch panels, outlets) arrive inlined too. No imageUrl
   // fallback for hops: when IndexedDB is unavailable the inline data: image
@@ -4058,6 +4130,7 @@ function renderRP(){
   else if(selType==='dz')renderDZPanel();
   else if(selType==='sw')renderSWPanel();
   else if(selType==='cam')renderCAMPanel();
+  else if(selType==='ac')renderACPanel();
   else if(selType==='client')renderClientPanel();
   else if(selType==='wall')renderWallPanel();
 }
@@ -4095,18 +4168,39 @@ function renderCAMPanel(){
   _wireDeviceImg();
   _appendCircuitsRow();
 }
+// Read a model <select> that offers "Custom/Other": a Custom pick reveals a
+// name field whose text becomes the model. prefix is the element id stem
+// (ap uses 'ep'). Mirrors the switch panel.
+function _readModelCustom(prefix,dev){
+  const dd=document.getElementById(prefix+'-model');if(!dd)return;
+  const row=document.getElementById(prefix+'-custom-row');
+  const inp=document.getElementById(prefix+'-model-custom');
+  if(dd.value==='Custom/Other'){if(row)row.style.display='';dev.model=inp&&inp.value?inp.value:'Custom/Other';}
+  else{if(row)row.style.display='none';dev.model=dd.value;}
+}
+// Per-device PoE override: blank → model default (field removed), else a finite >=0 watts.
+function _readPoeOverride(id,dev){
+  const el=document.getElementById(id);if(!el)return;
+  const v=el.value.trim();
+  if(v===''){delete dev.poeW;return;}
+  const n=parseInt(v,10);
+  if(Number.isFinite(n)&&n>=0)dev.poeW=n;else delete dev.poeW;
+}
 function updCam(){
   const c=CAMS().find(x=>x.id===selId);if(!c)return;
   snapshotSoon();
   const prevModel=c.model;
   c.name=document.getElementById('cam-name').value||c.name;
-  c.model=document.getElementById('cam-model').value;
+  _readModelCustom('cam',c);
+  _readPoeOverride('cam-poe',c);
   c.resolution=document.getElementById('cam-res').value;
   c.ip=document.getElementById('cam-ip').value;
   c.mac=document.getElementById('cam-mac').value;
   const prevSwId=c.swId;
   c.swId=document.getElementById('cam-sw').value;
   const portEl=document.getElementById('cam-port');if(portEl)c.port=portEl.value;
+  const csEl=document.getElementById('cam-cable-status');if(csEl)c.cableStatus=csEl.value==='existing'?'existing':'new';
+  const ctEl=document.getElementById('cam-cable-team');if(ctEl)c.cableTeam=ctEl.value;
   c.vlan=document.getElementById('cam-vlan').value;
   const brEl=document.getElementById('cam-bitrate');
   if(brEl){const br=parseFloat(brEl.value);c.bitrateMbps=Number.isFinite(br)&&br>0?br:0;}
@@ -4114,6 +4208,7 @@ function updCam(){
   readInventoryBlock(c,'cam');
   c.notes=document.getElementById('cam-notes').value;
   const swChanged=c.swId!==prevSwId;
+  if(swChanged&&Array.isArray(c.cableWaypoints))c.cableWaypoints=[];
   if(c.model!==prevModel && CAM_SPECS[c.model]){
     const s=CAM_SPECS[c.model];
     c.fov=s.fov;c.range=Math.round(s.range*100/(scaleM||100));c.resolution=s.res;
@@ -4129,6 +4224,38 @@ function updCamFov(v){const c=CAMS().find(x=>x.id===selId);if(!c)return;snapshot
 function updCamRange(v){const c=CAMS().find(x=>x.id===selId);if(!c)return;snapshotSoon();c.range=parseInt(v,10);document.getElementById('cam-range-v').textContent=Math.round(c.range*(scaleM/100))+'m';render();}
 function updCamHeading(v){const c=CAMS().find(x=>x.id===selId);if(!c)return;snapshotSoon();c.heading=parseInt(v,10);document.getElementById('cam-heading-v').textContent=c.heading+'°';render();}
 function setCamColor(col){const c=CAMS().find(x=>x.id===selId);if(!c)return;snapshot();c.color=col||'';render();renderList();renderCAMPanel();}
+
+function renderACPanel(){
+  const ac=ACS().find(x=>x.id===selId);if(!ac)return;
+  document.getElementById('rp-head').textContent='Edit Access Device';
+  rpBody.innerHTML=acPanelHtml(ac,_panelCtx);
+  _wireDeviceImg();
+  _appendCircuitsRow();
+}
+function updAc(){
+  const ac=ACS().find(x=>x.id===selId);if(!ac)return;
+  snapshotSoon();
+  ac.name=document.getElementById('ac-name').value||ac.name;
+  _readModelCustom('ac',ac);
+  _readPoeOverride('ac-poe',ac);
+  ac.ip=document.getElementById('ac-ip').value;
+  ac.mac=document.getElementById('ac-mac').value;
+  const prevSwId=ac.swId;
+  ac.swId=document.getElementById('ac-sw').value;
+  const portEl=document.getElementById('ac-port');if(portEl)ac.port=portEl.value;
+  const csEl=document.getElementById('ac-cable-status');if(csEl)ac.cableStatus=csEl.value==='existing'?'existing':'new';
+  const ctEl=document.getElementById('ac-cable-team');if(ctEl)ac.cableTeam=ctEl.value;
+  ac.vlan=document.getElementById('ac-vlan').value;
+  readInventoryBlock(ac,'ac');
+  ac.notes=document.getElementById('ac-notes').value;
+  const poeEl=document.getElementById('ac-poe-v');if(poeEl)poeEl.textContent=_pm.devPoeW(ac,'ac')+' W';
+  const swChanged=ac.swId!==prevSwId;
+  if(swChanged&&Array.isArray(ac.cableWaypoints))ac.cableWaypoints=[];
+  if(ac.model)SETTINGS.lastAcModel=ac.model;
+  _refreshDeviceImg(ac,'ac');
+  render();renderList();
+  if(swChanged)renderACPanel();
+}
 
 function renderWallPanel(){
   const w=WALLS().find(x=>x.id===selId);if(!w)return;
@@ -4172,7 +4299,8 @@ function updAP(){
   snapshotSoon();
   const prevModel=ap.model;
   ap.name=document.getElementById('ep-name').value||ap.name;
-  ap.model=document.getElementById('ep-model').value;
+  _readModelCustom('ep',ap);
+  _readPoeOverride('ep-poe',ap);
   ap.freq=document.getElementById('ep-freq').value;
   const patEl=document.getElementById('ep-pattern');
   if(patEl){
@@ -4194,9 +4322,13 @@ function updAP(){
   const prevSwId=ap.swId;
   const swEl=document.getElementById('ep-sw');if(swEl)ap.swId=swEl.value;
   const portEl=document.getElementById('ep-port');if(portEl)ap.port=portEl.value;
+  const csEl=document.getElementById('ep-cable-status');if(csEl)ap.cableStatus=csEl.value==='existing'?'existing':'new';
+  const ctEl=document.getElementById('ep-cable-team');if(ctEl)ap.cableTeam=ctEl.value;
   ap.vlan=document.getElementById('ep-vlan').value;
   readInventoryBlock(ap,'ep');
   const swChanged=ap.swId!==prevSwId;
+  // A run to a different switch takes a different path — its bends no longer apply.
+  if(swChanged&&Array.isArray(ap.cableWaypoints))ap.cableWaypoints=[];
   ap.notes=document.getElementById('ep-notes').value;
   // If the user just picked a different model, auto-adjust coverage radius
   // to the typical range for that model (user can still override via slider).
@@ -4298,8 +4430,8 @@ function _hasPlaintextCreds(){
 }
 function renderList(){
   leftList.innerHTML='';
-  const apN=APS().length,swN=SWS().length,dzN=DZS().length,wN=WALLS().length,cmN=CAMS().length;
-  const total=apN+swN+dzN+wN+cmN;
+  const apN=APS().length,swN=SWS().length,dzN=DZS().length,wN=WALLS().length,cmN=CAMS().length,acN=ACS().length;
+  const total=apN+swN+dzN+wN+cmN+acN;
   // Per-category counters in the header. Each one styled subtly so the eye lands
   // on the most populous one but they're all readable at a glance.
   const cnts=document.getElementById('sb-counters');
@@ -4308,6 +4440,7 @@ function renderList(){
       <span class="cnt-pill" title="Access Points"><span class="cnt-icon">●</span><span class="cnt-num">${apN}</span><span class="cnt-lbl">APs</span></span>
       <span class="cnt-pill" title="Switches / Routers"><span class="cnt-icon">⊞</span><span class="cnt-num">${swN}</span><span class="cnt-lbl">SW</span></span>
       <span class="cnt-pill" title="Cameras"><span class="cnt-icon">◉</span><span class="cnt-num">${cmN}</span><span class="cnt-lbl">CAM</span></span>
+      <span class="cnt-pill" title="Access control"><span class="cnt-icon">▦</span><span class="cnt-num">${acN}</span><span class="cnt-lbl">AC</span></span>
       <span class="cnt-pill" title="Dead Zones"><span class="cnt-icon">⚠</span><span class="cnt-num">${dzN}</span><span class="cnt-lbl">DZ</span></span>
       <span class="cnt-pill" title="Walls"><span class="cnt-icon">▌</span><span class="cnt-num">${wN}</span><span class="cnt-lbl">W</span></span>`;
   }
@@ -4325,9 +4458,10 @@ function renderList(){
   const filteredAPs=APS().filter(ap=>stOk(ap)&&matches(ap.name,ap.model,ap.freq,ap.ip,ap.mac,ap.serial,ap.assetTag,ap.notes));
   const filteredSWs=SWS().filter(sw=>stOk(sw)&&matches(sw.name,sw.model,sw.ip,sw.mac,sw.serial,sw.assetTag,sw.notes));
   const filteredCAMs=CAMS().filter(c=>stOk(c)&&matches(c.name,c.model,c.ip,c.mac,c.serial,c.assetTag,c.notes));
+  const filteredACs=ACS().filter(c=>stOk(c)&&matches(c.name,c.model,c.ip,c.mac,c.serial,c.assetTag,c.notes));
   const filteredDZs=DZS().filter(dz=>matches(dz.label));
   const filteredWalls=WALLS().filter(w=>matches((WALL_MATERIALS[w.material]||{}).label));
-  const matchTotal=filteredAPs.length+filteredSWs.length+filteredCAMs.length+filteredDZs.length+filteredWalls.length;
+  const matchTotal=filteredAPs.length+filteredSWs.length+filteredCAMs.length+filteredACs.length+filteredDZs.length+filteredWalls.length;
 
   // No matches when there IS a query → friendly "no results" instead of empty space
   if(q&&matchTotal===0){
@@ -4361,6 +4495,14 @@ function renderList(){
       const dotStyle=c.color?` style="background:${esc(c.color)}"`:'';
       d.innerHTML=`<div class="li-dot"${dotStyle}></div><div class="li-info"><div class="li-name">${esc(c.name)}<span class="li-status" style="background:${statusMeta(c).color}" title="${esc(statusMeta(c).label)}"></span>${credBadge(c)}</div><div class="li-sub">${esc(c.model||'')} · ${esc(c.resolution||'')}</div></div>${c.locked?'<span class="li-lock">🔒</span>':''}<button class="li-del" data-action="quick-del" data-id="${esc(c.id)}" data-type="cam">✕</button>`;
       d.addEventListener('click',e=>{if(e.target.closest('.li-del'))return;sel(c.id,'cam',{zoom:true});setMode('sel');});leftList.appendChild(d);
+    });
+  }
+  if(filteredACs.length){
+    const h=document.createElement('div');h.className='sec-lbl';h.textContent='Access Control';leftList.appendChild(h);
+    filteredACs.forEach(c=>{
+      const d=document.createElement('div');d.className='list-item'+(c.id===selId?' active':'')+(c.locked?' locked':'');
+      d.innerHTML=`<span style="font-size:12px">▦</span><div class="li-info"><div class="li-name">${esc(c.name)}<span class="li-status" style="background:${statusMeta(c).color}" title="${esc(statusMeta(c).label)}"></span>${credBadge(c)}</div><div class="li-sub">${esc(c.model||'')}</div></div>${c.locked?'<span class="li-lock">🔒</span>':''}<button class="li-del" data-action="quick-del" data-id="${esc(c.id)}" data-type="ac">✕</button>`;
+      d.addEventListener('click',e=>{if(e.target.closest('.li-del'))return;sel(c.id,'ac',{zoom:true});setMode('sel');});leftList.appendChild(d);
     });
   }
   if(filteredDZs.length){
@@ -4402,7 +4544,7 @@ function doDelete(target){
   if(!target)return;
   const {id,type}=target;
   snapshot();
-  const list=type==='ap'?APS():type==='dz'?DZS():type==='sw'?SWS():type==='cam'?CAMS():type==='client'?CLIENTS():type==='wall'?WALLS():null;
+  const list=type==='ap'?APS():type==='dz'?DZS():type==='sw'?SWS():type==='cam'?CAMS():type==='ac'?ACS():type==='client'?CLIENTS():type==='wall'?WALLS():null;
   if(!list)return;
   const idx=list.findIndex(a=>a.id===id);
   if(idx<0)return;  // already deleted; bail silently
@@ -4566,7 +4708,8 @@ function openItemContextMenu(type,id,clientX,clientY){
   const item=type==='ap'?APS().find(a=>a.id===id)
           :type==='dz'?DZS().find(a=>a.id===id)
           :type==='sw'?SWS().find(a=>a.id===id)
-          :type==='cam'?CAMS().find(a=>a.id===id):null;
+          :type==='cam'?CAMS().find(a=>a.id===id)
+          :type==='ac'?ACS().find(a=>a.id===id):null;
   if(!item)return;
   // Select the item so Edit + Delete use the right target
   sel(id,type);
@@ -4846,11 +4989,11 @@ async function doPDF(){
   const sigName={strong:'Strong',medium:'Medium',weak:'Weak'};
   // Resolve product photos for every AP and camera to inline data: URLs once.
   const _allDev=[];
-  for(const f of FLOORS){for(const ap of (f.APS||[]))_allDev.push(ap);for(const c of (f.CAMS||[]))_allDev.push(c);}
+  for(const f of FLOORS){for(const ap of (f.APS||[]))_allDev.push(ap);for(const c of (f.CAMS||[]))_allDev.push(c);for(const ac of (f.ACS||[]))_allDev.push(ac);}
   const devImg=await _resolveExportImages(_allDev);
   const floorSections=floorRecords.map((r,fi)=>{
     const f=r.floor;
-    const aps=f.APS||[],sws=f.SWS||[],cams=f.CAMS||[],dzs=f.DZS||[];
+    const aps=f.APS||[],sws=f.SWS||[],cams=f.CAMS||[],acs=f.ACS||[],dzs=f.DZS||[];
     const apTable=aps.length?`<h3>Access Points (${aps.length})</h3><table><thead><tr><th>#</th><th>Name</th><th>Model</th><th>Freq</th><th>Pattern</th><th>Ch</th><th>TX</th><th>Signal</th><th>IP</th><th>MAC</th><th>Switch</th><th>Port</th><th>VLAN</th></tr></thead><tbody>${aps.map((ap,i)=>{
       const swName=(sws.find(s=>s.id===ap.swId)||{}).name||'—';
       const patLbl=(AP_PATTERNS[ap.pattern]||AP_PATTERNS.omni).label;
@@ -4862,6 +5005,11 @@ async function doPDF(){
       const rangeM=Math.round((c.range||80)*((f.scaleM||100)/100));
       const camNote=c.comment||c.notes||'';
       return `<tr><td>${i+1}</td><td>${devImg.has(c)?`<img class="thumb" src="${devImg.get(c)}" alt=""/>`:''}<strong>${esc(c.name)}</strong></td><td>${esc(c.model||'—')}</td><td class="mono">${esc(c.resolution||'')}</td><td class="mono">${c.fov||80}°</td><td class="mono">${rangeM} m</td><td class="mono">${c.heading||0}°</td><td class="mono">${esc(c.ip||'—')}</td><td>${esc(swName)}</td><td class="mono">${c.swId?esc(c.port||'—'):'—'}</td><td>${esc(c.vlan||'—')}</td></tr>${camNote?`<tr class="note-row"><td colspan="11">${esc(camNote)}</td></tr>`:''}`;
+    }).join('')}</tbody></table>`:'';
+    const acTable=acs.length?`<h3>Access Control (${acs.length})</h3><table><thead><tr><th>#</th><th>Name</th><th>Model</th><th>PoE</th><th>IP</th><th>MAC</th><th>Switch</th><th>Port</th><th>VLAN</th></tr></thead><tbody>${acs.map((ac,i)=>{
+      const swName=(sws.find(s=>s.id===ac.swId)||{}).name||'—';
+      const acNote=ac.comment||ac.notes||'';
+      return `<tr><td>${i+1}</td><td>${devImg.has(ac)?`<img class="thumb" src="${devImg.get(ac)}" alt=""/>`:''}<strong>${esc(ac.name)}</strong></td><td>${esc(ac.model||'—')}</td><td class="mono">${_pm.acPoeW(ac.model)} W</td><td class="mono">${esc(ac.ip||'—')}</td><td class="mono">${esc(ac.mac||'—')}</td><td>${esc(swName)}</td><td class="mono">${ac.swId?esc(ac.port||'—'):'—'}</td><td>${esc(ac.vlan||'—')}</td></tr>${acNote?`<tr class="note-row"><td colspan="9">${esc(acNote)}</td></tr>`:''}`;
     }).join('')}</tbody></table>`:'';
     const swTable=sws.length?`<h3>Switches / Routers (${sws.length})</h3><table><thead><tr><th>Name</th><th>Model</th><th>IP</th><th>PoE Budget</th><th>Ports</th><th>Uplink</th><th>Notes</th></tr></thead><tbody>${sws.map(sw=>{
       const a=analyzeSwitch(sw,f);
@@ -4878,9 +5026,9 @@ async function doPDF(){
       : `<div class="map-wrap empty"><span>No floor plan uploaded for this floor.</span></div>`;
     return `<section class="floor-sec${fi>0?' page-break':''}">
   <h2>${esc(f.name||('Floor '+(fi+1)))}<span class="floor-cov"> · ${r.pct}% coverage</span></h2>
-  <div class="floor-meta">${aps.length} AP${aps.length===1?'':'s'} · ${cams.length} camera${cams.length===1?'':'s'} · ${sws.length} switch${sws.length===1?'':'es'} · ${(f.WALLS||[]).length} wall${(f.WALLS||[]).length===1?'':'s'} · scale ${f.scaleM||100} m/100px</div>
+  <div class="floor-meta">${aps.length} AP${aps.length===1?'':'s'} · ${cams.length} camera${cams.length===1?'':'s'}${acs.length?` · ${acs.length} access`:''} · ${sws.length} switch${sws.length===1?'':'es'} · ${(f.WALLS||[]).length} wall${(f.WALLS||[]).length===1?'':'s'} · scale ${f.scaleM||100} m/100px</div>
   ${mapBlock}
-  ${apTable}${camTable}${swTable}${dzTable}
+  ${apTable}${camTable}${acTable}${swTable}${dzTable}
 </section>`;
   }).join('\n');
 
@@ -5038,7 +5186,7 @@ function tryRestoreAutosave(){
     if(!raw)return false;
     const data=JSON.parse(raw);
     // Only offer to restore if there's actually content
-    const hasContent=(data.floors||[]).some(f=>f&&(['APS','DZS','SWS','CAMS','WALLS','CLIENTS','ANNOS'].some(k=>Array.isArray(f[k])&&f[k].length)||f.img||f.imgId));
+    const hasContent=(data.floors||[]).some(f=>f&&(['APS','DZS','SWS','CAMS','ACS','WALLS','CLIENTS','ANNOS'].some(k=>Array.isArray(f[k])&&f[k].length)||f.img||f.imgId));
     if(!hasContent){localStorage.removeItem(AUTOSAVE_KEY);return false;}
     const when=data.savedAt?new Date(data.savedAt).toLocaleString():'previous session';
     showModalText('Restore Previous Session?',`A saved session from ${when} was found.\n\nRestore it, or start fresh?`,
@@ -5101,6 +5249,7 @@ const CLICK_ACTIONS={
   'show-validation':()=>showValidation(),
   'suggest-ip-ap': ()=>suggestIp('ap'),
   'suggest-ip-cam':()=>suggestIp('cam'),
+  'suggest-ip-ac': ()=>suggestIp('ac'),
   'toggle-pass':   ()=>togglePass(),
   'open-mgmt':     (_,e)=>{if(e)e.preventDefault();openMgmt();},
   'toggle-vlan-colors':()=>{SETTINGS.colorByVlan=!SETTINGS.colorByVlan;document.getElementById('btn-vlan')?.classList.toggle('active',SETTINGS.colorByVlan);render();autosave();},
@@ -5148,6 +5297,7 @@ const CLICK_ACTIONS={
   'set-cam-color': (arg)=>setCamColor(arg),
   'upload-device-img':()=>document.getElementById('ep-img-file')?.click(),
   'clear-device-img':()=>clearDeviceImage(),
+  'straighten-cable':()=>straightenCable(),
   'duplicate':     ()=>duplicateSelected(),
   'ask-del':       ()=>askDel(),
   'open-console':  ()=>openCliConsole(),
@@ -5254,6 +5404,7 @@ document.addEventListener('input',e=>{
   else if(a==='upd-sw-size')updSWSize(t.value);
   else if(a==='upd-img')updImg();
   else if(a==='upd-cam')updCam();
+  else if(a==='upd-ac')updAc();
   else if(a==='upd-cam-fov')updCamFov(t.value);
   else if(a==='upd-cam-range')updCamRange(t.value);
   else if(a==='upd-cam-heading')updCamHeading(t.value);

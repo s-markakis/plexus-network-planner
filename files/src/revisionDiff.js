@@ -1,7 +1,7 @@
 // Revision diff: what changed between two snapshots of the plan's floors.
 // Pure (moved out of app.js).
 
-const KINDS = ['APS', 'CAMS', 'SWS', 'DZS', 'WALLS'];
+const KINDS = ['APS', 'CAMS', 'ACS', 'SWS', 'DZS', 'WALLS'];
 // Identity, wiring and rollout fields — the as-designed vs as-built story,
 // not geometry. txPowerDbm/chanWidth are what Auto-power/Auto-channel change.
 const FIELDS = ['name', 'model', 'ip', 'vlan', 'port', 'swId', 'status', 'serial', 'channel', 'chanWidth', 'txPower', 'txPowerDbm', 'resolution'];

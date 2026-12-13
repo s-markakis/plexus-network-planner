@@ -40,6 +40,39 @@ describe('equipment list', () => {
   it('tolerates missing lists and blank models', () => {
     expect(equipmentList([{ APS: [{}] }, null, {}])).toEqual([{ kind: 'AP', model: '—', qty: 1 }]);
   });
+  it('places access-control devices between cameras and switches', () => {
+    expect(equipmentList([{
+      CAMS: [{ model: 'G4 Pro' }], SWS: [{ model: 'CRS326' }],
+      ACS: [{ model: 'UA-G2' }, { model: 'UA-G2' }, { model: 'UA-Hub' }],
+    }])).toEqual([
+      { kind: 'Camera', model: 'G4 Pro', qty: 1 },
+      { kind: 'Access', model: 'UA-G2', qty: 2 }, { kind: 'Access', model: 'UA-Hub', qty: 1 },
+      { kind: 'Switch', model: 'CRS326', qty: 1 },
+    ]);
+  });
+});
+
+describe('access control in the report', () => {
+  const withAcs = () => {
+    const fl = floors();
+    fl[0].ACS = [{ id: 'a1', name: 'Door', model: 'UA-Hub' }, { id: 'a2', name: 'Reader', model: 'UA-G2' }];
+    return model({}, fl);
+  };
+  it('counts access devices in totals and per floor', () => {
+    const m = withAcs();
+    expect(m.totals.acs).toBe(2);
+    expect(m.floors[0].acs).toBe(2);
+    expect(m.floors[1].acs).toBe(0);
+  });
+  it('shows an access-control section and keeps internal fields out', () => {
+    const html = renderClientReport(withAcs());
+    expect(html).toContain('Access control');
+    expect(html).toContain('UA-Hub');
+    expect(html).toContain('UA-G2');
+    // Identity-only in the client report: no device name, IP or MAC leaks.
+    expect(html).not.toContain('Door');
+    expect(html).not.toContain('Reader');
+  });
 });
 
 describe('client report', () => {

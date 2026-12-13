@@ -18,7 +18,7 @@ const MAX_CIRCUITS = 2000;
 const MAX_HOPS = 64;
 const MAX_TEXT = 200;
 const MAX_NOTES = 2000;
-const DEVICE_LISTS = [['APS', 'ap'], ['CAMS', 'cam'], ['SWS', 'sw']];
+const DEVICE_LISTS = [['APS', 'ap'], ['CAMS', 'cam'], ['ACS', 'ac'], ['SWS', 'sw']];
 
 const str = (v, max = MAX_TEXT) => (typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : '').slice(0, max);
 

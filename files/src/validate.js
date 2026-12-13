@@ -15,13 +15,13 @@ const MAX_STRING = 200000;
 // Keys that legitimately hold big blobs (inline images / catalogs).
 const BLOB_KEYS = new Set(['img', 'imageUrl', 'logoDataUrl', 'customCatalog', 'ct']);
 
-const DEVICE_LISTS = ['APS', 'DZS', 'SWS', 'CAMS', 'WALLS', 'CLIENTS', 'ANNOS', 'SAMPLES'];
+const DEVICE_LISTS = ['APS', 'DZS', 'SWS', 'CAMS', 'ACS', 'WALLS', 'CLIENTS', 'ANNOS', 'SAMPLES'];
 // Fields that must be strings wherever they appear on a device/floor item.
 const STRING_FIELDS = ['id', 'name', 'model', 'ip', 'mac', 'vlan', 'swId', 'uplinkId', 'uplinkMode', 'role', 'comment', 'notes', 'label',
   'color', 'serial', 'assetTag', 'firmware', 'status', 'freq', 'sig', 'pattern', 'material', 'text', 'kind', 'resolution', 'imgId', 'portPrefix', 'uplink2Id'];
 // Fields that must be finite numbers when present (migration supplies defaults).
 const NUMBER_FIELDS = ['fx', 'fy', 'fx1', 'fy1', 'fx2', 'fy2', 'r', 'size', 'fov', 'range', 'heading', 'poeBudget', 'ports', 'chanWidth',
-  'antennaGainDbi', 'cableLossDb', 'txPowerDbm', 'mountHeightM', 'downtiltDeg', 'capacityClients', 'bitrateMbps', 'rssi', 'stpPriority'];
+  'antennaGainDbi', 'cableLossDb', 'txPowerDbm', 'mountHeightM', 'downtiltDeg', 'capacityClients', 'bitrateMbps', 'rssi', 'stpPriority', 'poeW'];
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
