@@ -5,7 +5,7 @@
 // hardware (MAC, serial, asset tag, firmware), floor-plan images (size) and
 // per-item caches. Pure.
 
-const DEVICE_LISTS = ['APS', 'CAMS', 'SWS', 'CLIENTS'];
+const DEVICE_LISTS = ['APS', 'CAMS', 'ACS', 'SWS', 'CLIENTS'];
 const DEVICE_DROP = ['creds', 'mac', 'serial', 'assetTag', 'firmware'];
 const SETTINGS_DROP = ['unifiUrl', 'unifiSite', 'unifiUser'];
 

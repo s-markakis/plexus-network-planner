@@ -36,7 +36,7 @@ export function mountPolicies(opts) {
     if (isTarget) option(sp, 'internet:', 'The Internet');
     sel.appendChild(sp);
     const dv = doc.createElement('optgroup'); dv.label = 'Devices';
-    for (const f of project.floors || []) for (const key of ['APS', 'CAMS', 'SWS']) for (const d of (f && f[key]) || []) if (d && d.id) option(dv, `device:${d.id}`, d.name || d.id);
+    for (const f of project.floors || []) for (const key of ['APS', 'CAMS', 'ACS', 'SWS']) for (const d of (f && f[key]) || []) if (d && d.id) option(dv, `device:${d.id}`, d.name || d.id);
     if (dv.children.length) sel.appendChild(dv);
   }
   const toSelector = (value) => {

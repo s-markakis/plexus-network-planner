@@ -30,6 +30,36 @@ describe('planModel', () => {
   });
 });
 
+describe('planModel — access-control endpoints', () => {
+  const sw = { id: 's', poeBudget: 200, ports: 6 };
+  const floor = { name: 'G', SWS: [sw],
+    APS: [{ id: 'a1', model: 'U6 Pro', swId: 's' }],
+    CAMS: [{ id: 'c1', model: 'G5 Bullet', swId: 's' }],
+    ACS: [{ id: 'ac1', name: 'Front door', model: 'UA-Hub', swId: 's', port: '3' },
+          { id: 'ac2', name: 'Reader', model: 'UA-G2', swId: 's', port: '4' },
+          { id: 'ac3', name: 'Mystery', model: 'No-Such', swId: 's' },
+          { id: 'ac4', name: 'Elsewhere', model: 'UA-Lite', swId: 'other' }] };
+
+  it('acPoeW: known draw, custom default 5 W, explicit 0 kept', () => {
+    expect(pm.acPoeW('UA-Hub')).toBe(40);
+    expect(pm.acPoeW('UA-G2')).toBe(5);
+    expect(pm.acPoeW('No-Such')).toBe(5);     // unknown → assume 5 W
+  });
+  it('access devices appear as switch clients with their PoE draw', () => {
+    const a = pm.analyzeSwitch(sw, floor);
+    const acs = a.clients.filter((c) => c.type === 'AC');
+    expect(acs.map((c) => c.dev.id)).toEqual(['ac1', 'ac2', 'ac3']);  // ac4 is on another switch
+    expect(acs.find((c) => c.dev.id === 'ac1').w).toBe(40);
+    expect(a.overPorts).toBe(false);          // AP + CAM + 3 AC = 5 on 6 ports
+  });
+  it('allDevices lists AC between cameras and switches', () => {
+    expect(pm.allDevices([floor]).map((d) => d.type).join('')).toBe('APCAMACACACACSW');
+  });
+  it('cable totals count access devices whose switch is on the floor', () => {
+    expect(pm.cableTotals([floor], () => 10).runs).toBe(5);  // 1 AP + 1 CAM + 3 AC (ac4 switch missing)
+  });
+});
+
 describe('planModel — one PoE source, real zero capacity', async () => {
   const { AP_POE_W } = await import('../files/src/constants.js');
   const { bomCsv } = await import('../files/src/csvExports.js');

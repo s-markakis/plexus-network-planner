@@ -3,7 +3,8 @@ import { csvEscape, toCsv, bomCsv, cableScheduleCsv, ipPlanCsv, portMapCsv, inve
 
 const floor = {
   name: 'Ground',
-  APS: [{ id: 'a1', name: 'AP-1', model: 'U6 Pro', swId: 's1', port: '1', ip: '10.0.10.5', vlan: '10', mac: 'aa' }],
+  APS: [{ id: 'a1', name: 'AP-1', model: 'U6 Pro', swId: 's1', port: '1', ip: '10.0.10.5', vlan: '10', mac: 'aa',
+    cableStatus: 'existing', cableTeam: 'Blue', cableWaypoints: [{ fx: 0.4, fy: 0.4 }, { fx: 0.6, fy: 0.5 }] }],
   CAMS: [{ id: 'c1', name: 'CAM, "pool"', model: 'G5 Bullet', swId: 's1', port: '7' }],
   SWS: [{ id: 's1', name: 'SW-1', model: 'USW-24-PoE' }],
 };
@@ -38,8 +39,10 @@ describe('cableScheduleCsv', () => {
   it('rounds, adds slack and flags long runs', () => {
     const runM = (dev) => (dev.id === 'a1' ? 45.04 : 95.5);
     const lines = cableScheduleCsv({ floors: [floor], runM }).split('\n');
-    expect(lines[1]).toBe('Ground,AP-1,AP,SW-1,1,45,4.5,OK');
-    expect(lines[2]).toBe('Ground,"CAM, ""pool""",Camera,SW-1,7,95.5,9.6,Near limit');
+    expect(lines[0]).toBe('Floor,Device,Type,Switch,Port,Length (m),Slack (m),Run,Team,Bends,Status');
+    // a1: existing run, team Blue, 2 bends; c1: defaults (new, no team, 0 bends)
+    expect(lines[1]).toBe('Ground,AP-1,AP,SW-1,1,45,4.5,existing,Blue,2,OK');
+    expect(lines[2]).toBe('Ground,"CAM, ""pool""",Camera,SW-1,7,95.5,9.6,new,,0,Near limit');
   });
   it('is empty without cabled devices', () => {
     expect(cableScheduleCsv({ floors: [{ SWS: [], APS: [{ id: 'x' }] }], runM: () => 1 })).toBe('');

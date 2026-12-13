@@ -10,6 +10,7 @@ import { dbmAt, bandLossMultiplier, effectiveEirp } from './geometry.js';
 import { apChansOverlap } from './channels.js';
 import { WALL_MATERIALS } from './geometry.js';
 import { bestAp } from './wireless.js';
+import { routePoints, cableStatus, normalizeWaypoints } from './cableRun.js';
 
 /** Wedge (or full-circle → null) path for a camera's view area. */
 export function _camWedgePath(cx,cy,r,heading,fov){
@@ -147,20 +148,43 @@ export function renderCableLayer(layer, ctx){
   if(!ctx.showCables)return;
   const w=ctx.w,h=ctx.h;
   if(!w||!h)return;
-  const drawCable=(dev,sw)=>{
-    const dx=dev.fx*w,dy=dev.fy*h,sx=sw.fx*w,sy=sw.fy*h;
-    const ln=mk('line');
-    ln.setAttribute('x1',dx);ln.setAttribute('y1',dy);
-    ln.setAttribute('x2',sx);ln.setAttribute('y2',sy);
-    ln.setAttribute('class','cable-line');
-    layer.appendChild(ln);
-    // Length label at midpoint (includes the routing factor for a realistic run)
-    const lenPx=Math.hypot(sx-dx,sy-dy);
+  const drawCable=(dev,sw,type)=>{
+    // Device → bend waypoints → switch. No waypoints ⇒ a straight two-point run.
+    const pts=routePoints(dev,sw).map(p=>({x:p.fx*w,y:p.fy*h}));
+    const poly=mk('polyline');
+    poly.setAttribute('points',pts.map(p=>p.x+','+p.y).join(' '));
+    poly.setAttribute('fill','none');
+    // existing vs new drives the colour (cable-existing / cable-new)
+    poly.setAttribute('class','cable-line cable-'+cableStatus(dev));
+    const editing=type&&ctx.isSelected&&ctx.isSelected(dev.id,type)&&ctx.onCableInsert;
+    if(editing){
+      // Selected run: click the line to add a bend, drag the handles to route it.
+      poly.style.pointerEvents='stroke';
+      poly.style.cursor='copy';
+      poly.addEventListener('pointerdown',e=>ctx.onCableInsert(dev,type,e));
+    }
+    layer.appendChild(poly);
+    if(editing){
+      normalizeWaypoints(dev.cableWaypoints).forEach((wp,i)=>{
+        const v=mk('circle');
+        v.setAttribute('cx',wp.fx*w);v.setAttribute('cy',wp.fy*h);v.setAttribute('r',5);
+        v.setAttribute('class','cable-vert');
+        v.addEventListener('pointerdown',e=>ctx.onCableVertexDown(dev,type,i,e));
+        v.addEventListener('dblclick',e=>ctx.onCableVertexRemove(dev,type,i,e));
+        layer.appendChild(v);
+      });
+    }
+    // Length is the summed polyline (routing factor included for a realistic run).
+    let lenPx=0,longest=0,lm_mx=(pts[0].x+pts[1].x)/2,lm_my=(pts[0].y+pts[1].y)/2;
+    for(let i=1;i<pts.length;i++){
+      const seg=Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y);
+      lenPx+=seg;
+      if(seg>longest){longest=seg;lm_mx=(pts[i].x+pts[i-1].x)/2;lm_my=(pts[i].y+pts[i-1].y)/2;}
+    }
     const lenM=(lenPx*ctx.mPerPx*ctx.routingFactor).toFixed(1);
     if(lenPx*ctx.zoom>40){
-      const mx=(dx+sx)/2,my=(dy+sy)/2;
       const txt=mk('text');
-      txt.setAttribute('x',mx);txt.setAttribute('y',my-3);
+      txt.setAttribute('x',lm_mx);txt.setAttribute('y',lm_my-3);  // label the longest leg
       txt.setAttribute('class','cable-lbl');
       txt.textContent=lenM+' m';
       const lm=parseFloat(lenM);
@@ -172,12 +196,17 @@ export function renderCableLayer(layer, ctx){
   ctx.aps.forEach(ap=>{
     if(!ap.swId)return;
     const sw=ctx.sws.find(s=>s.id===ap.swId);
-    if(sw)drawCable(ap,sw);
+    if(sw)drawCable(ap,sw,'ap');
   });
   ctx.cams.forEach(c=>{
     if(!c.swId)return;
     const sw=ctx.sws.find(s=>s.id===c.swId);
-    if(sw)drawCable(c,sw);
+    if(sw)drawCable(c,sw,'cam');
+  });
+  (ctx.acs||[]).forEach(ac=>{
+    if(!ac.swId)return;
+    const sw=ctx.sws.find(s=>s.id===ac.swId);
+    if(sw)drawCable(ac,sw,'ac');
   });
   // Switch → uplink backbone links — thicker/solid so they read as trunks
   // distinct from the dashed device runs.
@@ -354,6 +383,31 @@ export function renderSWLayer(layer, ctx){
     }
     [box,icon,lbl].forEach(el=>g.appendChild(el));
     g.addEventListener('pointerdown',e=>ctx.onItemPointerDown('sw',sw,e));
+    layer.appendChild(g);
+  });
+}
+
+/** Access-control endpoints: a small marker, no coverage (readers/hubs don't
+ * radiate). Mirrors the switch marker so selection/dimming read the same. */
+export function renderACLayer(layer, ctx){
+  const mk=(tag)=>ctx.doc.createElementNS('http://www.w3.org/2000/svg',tag);
+  layer.innerHTML='';
+  const w=ctx.w,h=ctx.h;
+  if(!w||!h)return;
+  (ctx.acs||[]).forEach(ac=>{
+    if(!Number.isFinite(ac.fx)||!Number.isFinite(ac.fy))return;
+    const cx=ac.fx*w,cy=ac.fy*h,isSel=ctx.isSelected(ac.id,'ac');
+    const g=mk('g');g.setAttribute('class','ac-grp');g.dataset.id=ac.id;g.style.pointerEvents='all';
+    if(ctx.statusDimmed(ac))g.style.opacity='.15';
+    const sz=ac.size||18;
+    const box=mk('rect');box.setAttribute('x',cx-sz*.7);box.setAttribute('y',cy-sz*.7);
+    box.setAttribute('width',sz*1.4);box.setAttribute('height',sz*1.4);box.setAttribute('rx',3);
+    box.setAttribute('fill',isSel?ctx.tInk(.1):ctx.tInk(.04));
+    box.setAttribute('stroke',ctx.tInk());box.setAttribute('stroke-width',isSel?'2':'1.2');
+    const icon=mk('text');icon.setAttribute('x',cx);icon.setAttribute('y',cy);icon.setAttribute('text-anchor','middle');icon.setAttribute('dominant-baseline','central');icon.setAttribute('font-size',Math.max(8,sz*.8));icon.setAttribute('fill',ctx.tInk());icon.textContent='▦';
+    const lbl=mk('text');lbl.setAttribute('x',cx);lbl.setAttribute('y',cy+sz*1.15);lbl.setAttribute('text-anchor','middle');lbl.setAttribute('font-size',Math.max(7,sz*.5));lbl.setAttribute('font-family','-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica Neue,Arial,sans-serif');lbl.setAttribute('font-weight','700');lbl.setAttribute('letter-spacing','.08em');lbl.setAttribute('fill',ctx.tInk());lbl.setAttribute('paint-order','stroke');lbl.setAttribute('stroke',ctx.tBg());lbl.setAttribute('stroke-width','2.5');lbl.textContent=(ac.name||'').toUpperCase();
+    [box,icon,lbl].forEach(el=>g.appendChild(el));
+    g.addEventListener('pointerdown',e=>ctx.onItemPointerDown('ac',ac,e));
     layer.appendChild(g);
   });
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
-import { renderCAMLayer } from '../files/src/mapLayers.js';
+import { renderCAMLayer, renderCableLayer } from '../files/src/mapLayers.js';
 
 const ctx = (over = {}) => ({
   doc: document, w: 1000, h: 800, cams: [{ id: 'c1', name: 'cam <1>', fx: 0.5, fy: 0.5, fov: 80, range: 100, heading: 0 }],
@@ -40,5 +40,23 @@ describe('RF layers see WiFi routers', async () => {
     const l = layer();
     renderRoamingLayer(l, base({ rfAps: [router, { ...router, fx: 0.55 }] }));
     expect(l.querySelector('path.roaming-fill')).not.toBeNull();
+  });
+});
+
+describe('cable layer', () => {
+  const cctx = (over = {}) => ({
+    doc: document, showCables: true, w: 1000, h: 800, mPerPx: 0.1, routingFactor: 1.2, zoom: 0,
+    aps: [], cams: [], acs: [], sws: [{ id: 's1', fx: 0.2, fy: 0.2 }],
+    isSelected: () => false, findSwitchAnywhere: () => null, ...over,
+  });
+  it('draws a run for an access-control device wired to an on-floor switch (regression: ACS was skipped)', () => {
+    const l = layer();
+    renderCableLayer(l, cctx({ acs: [{ id: 'a1', fx: 0.6, fy: 0.6, swId: 's1', cableStatus: 'new' }] }));
+    expect(l.querySelectorAll('.cable-line').length).toBe(1);
+  });
+  it('draws no run for an AC with no switch', () => {
+    const l = layer();
+    renderCableLayer(l, cctx({ acs: [{ id: 'a1', fx: 0.6, fy: 0.6 }] }));
+    expect(l.querySelectorAll('.cable-line').length).toBe(0);
   });
 });
