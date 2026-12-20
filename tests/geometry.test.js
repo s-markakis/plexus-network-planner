@@ -408,3 +408,32 @@ describe('unplaced APs', () => {
     expect(dbmAt({ fx: 0.5, fy: 0.5, r: 300 }, 500, 520, 1000, 1000, [], {})).toBeGreaterThan(-100);
   });
 });
+
+// Survey-calibration integration: dbmAt's scaled branch must reproduce exactly
+// the model that calibrate.js fits (predictDbm). If these two ever drift, a
+// calibration would no longer mean what it was fitted to mean.
+describe('dbmAt — survey calibration',()=>{
+  test('a calibrated prediction equals calibrate.predictDbm for the same point',async ()=>{
+    const {predictDbm}=await import('../files/src/calibrate.js');
+    const imgW=1000,imgH=1000,mpp=0.05;
+    const ap={fx:0.1,fy:0.5,r:600,freq:'5 GHz only'};        // (100,500) px
+    const sx=250,sy=500;                                     // 150 px away → 7.5 m
+    const walls=[{fx1:0.175,fy1:0,fx2:0.175,fy2:1,material:'drywall'}]; // one crossing
+    const cal={'5':{n:3.3,offsetDb:-4,walls:{drywall:5,wood:6,glass:7,brick:10,concrete:15}}};
+    const got=dbmAt(ap,sx,sy,imgW,imgH,walls,{metersPerPx:mpp,freqMhz:5500,eirpDbm:23,cal});
+    const want=predictDbm(
+      {eirpDbm:23,freqMhz:5500,distanceM:150*mpp,walls:{drywall:1}},
+      {n:3.3,offsetDb:-4,walls:cal['5'].walls},
+    );
+    expect(got).not.toBeNull();
+    expect(got).toBeCloseTo(want,6);
+  });
+
+  test('no cal, or cal for another band, leaves the prediction unchanged',()=>{
+    const imgW=1000,imgH=1000,mpp=0.05;
+    const ap={fx:0.1,fy:0.5,r:600,freq:'5 GHz only'};
+    const base=dbmAt(ap,250,500,imgW,imgH,[],{metersPerPx:mpp,freqMhz:5500,eirpDbm:23});
+    const other=dbmAt(ap,250,500,imgW,imgH,[],{metersPerPx:mpp,freqMhz:5500,eirpDbm:23,cal:{'2.4':{n:2,offsetDb:9,walls:{}}}});
+    expect(other).toBeCloseTo(base,9);
+  });
+});
