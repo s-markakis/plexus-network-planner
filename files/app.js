@@ -123,6 +123,24 @@ const COVERAGE_RAYS=72;   // one ray every 5°.
 // Coverage-% sampling must honour the antenna pattern, like the map and heatmap do.
 const _COV_OPTS={arcOf:ap=>(AP_PATTERNS[ap.pattern]||AP_PATTERNS.omni).arc};
 
+// Survey calibration currently in force, or null. Parsed lazily from the JSON
+// string setting and cached by identity so the render loops don't re-parse it.
+// Returns the band→{n,offsetDb,walls} map only while the opt-in toggle is on,
+// so an applied-but-disabled calibration never silently changes the map.
+let _calCache={src:null,val:null};
+function _activeCal(){
+  const src=SETTINGS.calibration||'';
+  if(src!==_calCache.src){
+    let val=null;
+    if(src){
+      try{const o=JSON.parse(src);if(o&&o.enabled&&o.perBand&&typeof o.perBand==='object')val=o.perBand;}
+      catch(_){/* malformed calibration → treat as none */}
+    }
+    _calCache={src,val};
+  }
+  return _calCache.val;
+}
+
 function _apPatternOpts(ap){
   const pat=AP_PATTERNS[ap.pattern]||AP_PATTERNS.omni;
   return {
@@ -345,6 +363,7 @@ const _layerCtx={
   get w(){return mapImg.naturalWidth;},get h(){return mapImg.naturalHeight;},
   get aps(){return APS();},get rfAps(){return rfAps(F());},get sws(){return SWS();},get cams(){return CAMS();},get dzs(){return DZS();},get walls(){return WALLS();},
   get settings(){return SETTINGS;},
+  get cal(){return _activeCal();},
   get scaleM(){return scaleM;},get mPerPx(){return scaleM/100;},get floorScaleM(){return F().scaleM;},
   get zoom(){return scale;},get routingFactor(){return routingFactor();},
   get showCables(){return showCables;},get showCoverage(){return showCoverage;},
@@ -729,6 +748,7 @@ function apAvgCellMbps(ap,floor){
     chanWidthMhz:ap.chanWidth||20,
     model:SETTINGS.propagationModel||'logd',
     metersPerPx:((f.scaleM||100)/100),
+    cal:_activeCal(),
   };
   let sum=0,n=0;
   for(let i=0;i<12;i++){
@@ -2940,6 +2960,7 @@ function _heatJob(){
     slabDb:Number.isFinite(SETTINGS.floorSlabAttenDb)?SETTINGS.floorSlabAttenDb:DEFAULT_FLOOR_SLAB_DB,
     noiseFloorDbm:Number.isFinite(SETTINGS.noiseFloorDbm)?SETTINGS.noiseFloorDbm:-95,
     metersPerPx:(scaleM||100)/100,
+    cal:_activeCal(),
     // Worker only compares thresholds; colours stay on this side.
     stops:modeDef.stops.map(s=>({v:s.v})),
   };

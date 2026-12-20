@@ -32,6 +32,7 @@ function apOpts(ap, job) {
     chanWidthMhz: ap.widthMhz,
     model: job.propModel,
     metersPerPx: job.metersPerPx,
+    cal: job.cal,
   };
 }
 
