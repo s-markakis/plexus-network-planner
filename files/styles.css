@@ -1856,3 +1856,20 @@ button.ckt-hop{cursor:pointer}button.ckt-hop:hover{border-color:var(--ink-45)}
   .topbar{gap:4px}
   .brand{max-width:130px}
 }
+
+/* Survey-calibration dialog — matches the macOS-look token set above. */
+.cal-dialog{display:flex;flex-direction:column;gap:10px;min-width:360px;max-width:460px}
+.cal-dialog .cal-summary{margin:0;color:var(--ink-70);font-size:13px}
+.cal-dialog .cal-hint{margin:0;color:var(--ink-55);font-size:12px;line-height:1.45}
+.cal-dialog .cal-band{border:1px solid var(--hair);border-radius:var(--r-2);padding:9px 11px;background:var(--surface-2)}
+.cal-dialog .cal-band h4{margin:0 0 5px;font-size:12px;font-weight:600;color:var(--ink-85);letter-spacing:.02em}
+.cal-dialog .cal-metric{font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums}
+.cal-dialog .cal-walls{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.cal-dialog .cal-wall{font-size:11px;color:var(--ink-70);background:var(--ink-08);border-radius:var(--r-1);padding:1px 6px;font-variant-numeric:tabular-nums}
+.cal-dialog .cal-skip{font-size:12px;color:var(--ink-55)}
+.cal-dialog .cal-reason{font-size:11px;color:var(--ink-45);margin-top:2px;line-height:1.4}
+.cal-dialog .cal-actions{display:flex;align-items:center;gap:10px;margin-top:4px;flex-wrap:wrap}
+.cal-dialog .cal-toggle{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-85);margin-right:auto}
+.cal-dialog .cal-toggle input:disabled{opacity:.4}
+.cal-dialog .cal-apply{background:var(--accent);color:var(--on-accent);border-color:transparent}
+.cal-dialog .cal-apply:disabled{opacity:.45;cursor:default}

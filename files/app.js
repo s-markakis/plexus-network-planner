@@ -109,6 +109,8 @@ import {evaluatePolicies} from './src/policy.js';
 import {compileTopology} from './src/simCompile.js';
 import {reachabilityMatrix} from './src/simMatrix.js';
 import {bestAp} from './src/wireless.js';
+import {calibrate} from './src/calibrate.js';
+import {buildCalibrationPoints} from './src/surveyCal.js';
 
 // AP_MODEL_GROUPS, AP_RANGE_M, SW_MODEL_GROUPS, AP_COLORS, WALL_MATERIAL_KEYS
 // all live in ./src/constants.js (single source of truth for the catalogs).
@@ -2182,6 +2184,77 @@ function showCircuits({newFor=''}={}){
   });
   showModalNode('Circuits',wrap,null);
   if(newFor)api.showEditor(null);
+}
+
+// ── Survey calibration ──────────────────────────────────────────────────────
+// Fit the propagation model to the imported survey samples and let the user
+// apply it (opt-in). The fit + matching are pure (src/calibrate.js,
+// src/surveyCal.js); this is only the dialog and the store/apply/revert wiring.
+function showCalibration(){
+  const wrap=document.createElement('div');
+  wrap.className='cal-dialog';
+  const model=SETTINGS.propagationModel||'logd';
+  const built=buildCalibrationPoints(FLOORS,{propagationModel:model,dimsOf:f=>floorDims(f)});
+  const res=calibrate(built.points);
+  const BANDS=[['2.4','2.4 GHz'],['5','5 GHz'],['6','6 GHz']];
+  const MATS=['drywall','wood','glass','brick','concrete'];
+  const fmt=(x,d=2)=>Number.isFinite(x)?x.toFixed(d):'—';
+  const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;};
+  const stored=()=>{try{const o=JSON.parse(SETTINGS.calibration||'');return o&&typeof o==='object'?o:null;}catch{return null;}};
+  const okBands=()=>{const o={};for(const [b] of BANDS){const f=res.perBand[b];if(f.status==='ok')o[b]={n:f.n,offsetDb:f.offsetDb,walls:f.walls};}return o;};
+  const anyOk=()=>Object.keys(okBands()).length>0;
+  const SKIP={insufficient:'Not enough samples',degenerate:'Measurements don’t vary enough',rejected:'Rejected'};
+
+  function paint(){
+    wrap.innerHTML='';
+    const s=stored();
+    const sum=el('p','cal-summary');
+    sum.textContent=`${built.matched} sample(s) matched to an AP`+
+      (built.unmatched?`, ${built.unmatched} reached no AP`:'')+
+      (built.floorsWithoutScale?`, ${built.floorsWithoutScale} floor(s) skipped (no scale set)`:'')+'.';
+    wrap.appendChild(sum);
+    if(!built.matched){
+      wrap.appendChild(el('p','cal-hint','Import a survey (Import → Survey CSV…), set the floor scale, and place the APs. Each sample needs a position and a measured RSSI.'));
+    }
+    for(const [b,label] of BANDS){
+      const f=res.perBand[b];
+      const card=el('div','cal-band');
+      card.appendChild(el('h4',null,label));
+      if(f.status==='ok'){
+        card.appendChild(el('div','cal-metric',`Path-loss exponent n ${fmt(f.n)} · offset ${fmt(f.offsetDb,1)} dB`));
+        card.appendChild(el('div','cal-metric',`RMSE ${fmt(f.rmseBefore,2)} → ${fmt(f.rmseAfter,2)} dB · R² ${fmt(f.r2,2)} · ${f.sampleCount} samples`));
+        const wl=el('div','cal-walls');
+        for(const m of MATS){
+          const dflt=f.fittedMaterials.includes(m)?'':' (default)';
+          wl.appendChild(el('span','cal-wall',`${m} ${fmt(f.walls[m],1)} dB${dflt}`));
+        }
+        card.appendChild(wl);
+      }else{
+        card.appendChild(el('div','cal-skip',SKIP[f.status]||f.status));
+        if(f.reason)card.appendChild(el('div','cal-reason',f.reason));
+      }
+      wrap.appendChild(card);
+    }
+    const bar=el('div','cal-actions');
+    const applied=!!(s&&s.perBand&&Object.keys(s.perBand).length);
+    const lbl=el('label','cal-toggle');
+    const cb=document.createElement('input');cb.type='checkbox';cb.checked=!!(s&&s.enabled);cb.disabled=!applied;
+    cb.onchange=()=>{const cur=stored();if(!cur)return;cur.enabled=cb.checked;SETTINGS.calibration=JSON.stringify(cur);invalidateCoverageCache();render();autosave();toast(cb.checked?'Calibration on':'Calibration off');};
+    lbl.appendChild(cb);lbl.appendChild(document.createTextNode(' Use calibration on the map'));
+    bar.appendChild(lbl);
+    const apply=el('button','btn cal-apply',applied?'Re-apply':'Apply calibration');
+    apply.disabled=!anyOk();
+    apply.onclick=()=>{SETTINGS.calibration=JSON.stringify({enabled:true,perBand:okBands(),fittedAt:new Date().toISOString().slice(0,10)});invalidateCoverageCache();render();autosave();toast('Calibration applied');paint();};
+    bar.appendChild(apply);
+    if(applied){
+      const rev=el('button','btn cal-revert','Remove');
+      rev.onclick=()=>{SETTINGS.calibration='';invalidateCoverageCache();render();autosave();toast('Calibration removed');paint();};
+      bar.appendChild(rev);
+    }
+    wrap.appendChild(bar);
+  }
+  paint();
+  showModalNode('Survey calibration',wrap,null);
 }
 
 // ── Circuit on the map ─────────────────────────────────────────────────────
@@ -5153,6 +5226,7 @@ const CLICK_ACTIONS={
   'show-policies': ()=>showPolicies(),
   'show-labs':     ()=>showLabs(),
   'show-circuits': ()=>showCircuits(),
+  'calibrate-survey': ()=>showCalibration(),
   'handover-pack': ()=>doHandoverPack(),
   'export-ip-plan':()=>doIpPlanCsv(),
   'export-port-map':()=>doPortMapCsv(),
