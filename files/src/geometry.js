@@ -458,6 +458,35 @@ export function dbmAt(ap,sx,sy,imgW,imgH,walls,opts){
   return edgeDbm + fsLoss - lossDb + eirpBoost;
 }
 
+// Count the walls crossed on the straight segment from an AP to a point, by
+// material — the raw input a survey calibration needs (each crossing is one
+// term of the wall-loss sum). Uses the same ray test as dbmAt, so the counts
+// line up exactly with what the model charges for. Returns a key→count map
+// over WALL_MATERIALS; unknown materials fall back to drywall, as dbmAt does.
+/**
+ * @param {APLike} ap
+ * @param {number} sx @param {number} sy
+ * @param {number} imgW @param {number} imgH
+ * @param {WallLike[]} walls
+ * @returns {Object<string,number>}
+ */
+export function wallCrossings(ap,sx,sy,imgW,imgH,walls){
+  /** @type {Object<string,number>} */
+  const counts={};
+  for(const k of Object.keys(WALL_MATERIALS))counts[k]=0;
+  if(!fin(ap.fx)||!fin(ap.fy))return counts;
+  const ax=ap.fx*imgW, ay=ap.fy*imgH;
+  for(const wl of walls||[]){
+    const px=wallToPx(wl,imgW,imgH);
+    const t=rayWallIntersect(ax,ay,sx,sy,px.x1,px.y1,px.x2,px.y2);
+    if(t!==null){
+      const matKey=(typeof wl.material==='string'&&WALL_MATERIALS[wl.material])?wl.material:'drywall';
+      counts[matKey]++;
+    }
+  }
+  return counts;
+}
+
 // SNR (dB) for a single AP at a sample point. Returns null when out of reach.
 /**
  * @param {APLike} ap

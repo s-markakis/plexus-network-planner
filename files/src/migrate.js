@@ -53,6 +53,10 @@ export const DEFAULT_SETTINGS={
   unifiUrl:         '',               // UniFi controller base URL (Electron builds only)
   unifiSite:        'default',        // UniFi site name
   unifiUser:        '',               // UniFi username (password is session-only)
+  // v11 additions — survey calibration. A JSON string (like customCatalog) so it
+  // round-trips through the string-typed settings migration; no schema bump.
+  // '' = none; else {enabled:bool, perBand:{'2.4'|'5'|'6':{n,offsetDb,walls}}, fittedAt}.
+  calibration:      '',
 };
 
 const DEFAULT_FLOOR_SCALE_M=100;

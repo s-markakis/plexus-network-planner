@@ -11,6 +11,7 @@ import {
   bandLossMultiplier,
   wallToPx,
   dbmAt,
+  wallCrossings,
   snrAt,
   mcsFromSnr,
   mbpsAt,
@@ -435,5 +436,35 @@ describe('dbmAt — survey calibration',()=>{
     const base=dbmAt(ap,250,500,imgW,imgH,[],{metersPerPx:mpp,freqMhz:5500,eirpDbm:23});
     const other=dbmAt(ap,250,500,imgW,imgH,[],{metersPerPx:mpp,freqMhz:5500,eirpDbm:23,cal:{'2.4':{n:2,offsetDb:9,walls:{}}}});
     expect(other).toBeCloseTo(base,9);
+  });
+});
+
+describe('wallCrossings',()=>{
+  test('counts each crossed wall by material along the AP→point segment',()=>{
+    const imgW=1000,imgH=1000;
+    const ap={fx:0.1,fy:0.5}; // (100,500)
+    // Two vertical walls between AP and a point to its right, one drywall one brick,
+    // plus a glass wall off to the side that the segment never reaches.
+    const walls=[
+      {fx1:0.2,fy1:0,fx2:0.2,fy2:1,material:'drywall'},
+      {fx1:0.3,fy1:0,fx2:0.3,fy2:1,material:'brick'},
+      {fx1:0.9,fy1:0,fx2:0.9,fy2:1,material:'glass'},
+    ];
+    const c=wallCrossings(ap,500,500,imgW,imgH,walls); // point at (500,500)
+    expect(c.drywall).toBe(1);
+    expect(c.brick).toBe(1);
+    expect(c.glass).toBe(0);
+    expect(c.concrete).toBe(0);
+  });
+  test('an unknown material is counted as drywall, matching dbmAt',()=>{
+    const walls=[{fx1:0.2,fy1:0,fx2:0.2,fy2:1,material:'unobtainium'}];
+    const c=wallCrossings({fx:0.1,fy:0.5},500,500,1000,1000,walls);
+    expect(c.drywall).toBe(1);
+  });
+  test('no walls, or an AP without a position, yields all-zero counts',()=>{
+    const z=wallCrossings({fx:0.1,fy:0.5},500,500,1000,1000,[]);
+    expect(Object.values(z).every(v=>v===0)).toBe(true);
+    const nop=wallCrossings({},500,500,1000,1000,[{fx1:0.2,fy1:0,fx2:0.2,fy2:1,material:'brick'}]);
+    expect(Object.values(nop).every(v=>v===0)).toBe(true);
   });
 });

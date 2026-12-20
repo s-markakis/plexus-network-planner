@@ -42,6 +42,13 @@ describe('migrateProject',()=>{
     const [data]=migrateProject({version:5,settings:{company:123,contact:null,tagline:{}},floors:[{APS:[],DZS:[],SWS:[],WALLS:[]}]});
     expect(data.settings.company).toBe(DEFAULT_SETTINGS.company);
   });
+  test('survey calibration round-trips as a JSON string; a non-string is dropped',()=>{
+    const cal=JSON.stringify({enabled:true,perBand:{'5':{n:3.3,offsetDb:-4,walls:{drywall:4}}},fittedAt:'2026-12-21'});
+    const [kept]=migrateProject({version:11,settings:{calibration:cal},floors:[{APS:[],DZS:[],SWS:[],WALLS:[]}]});
+    expect(kept.settings.calibration).toBe(cal);
+    const [dropped]=migrateProject({version:11,settings:{calibration:{enabled:true}},floors:[{APS:[],DZS:[],SWS:[],WALLS:[]}]});
+    expect(dropped.settings.calibration).toBe('');   // object form is not a string → default
+  });
   test('newer version returns warning',()=>{
     const [,warnings]=migrateProject({version:99,floors:[{APS:[],DZS:[],SWS:[],WALLS:[]}]});
     expect(warnings.length).toBeGreaterThan(0);
