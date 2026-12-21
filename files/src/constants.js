@@ -6,7 +6,7 @@ import {WALL_MATERIALS, PROP_EXPONENT} from './geometry.js';
 
 // AP models grouped by manufacturer. Rendered as <optgroup> in the model dropdown.
 export const AP_MODEL_GROUPS=[
-  {label:'Ubiquiti UniFi — WiFi 6', models:[
+  {label:'Ubiquiti UniFi — WiFi 6 / 6E', models:[
     'U6 Lite','U6 Pro','U6 Plus','U6 Mesh','U6 Long-Range',
     'U6 Enterprise','U6 Enterprise In-Wall','U6 Extender',
     'U6 IW','U6+',
@@ -28,16 +28,22 @@ export const AP_MODEL_GROUPS=[
   ]},
   {label:'MikroTik — WiFi 5 / ac', models:[
     'cAP ac','cAP ac XL','hAP ac','hAP ac²','hAP ac³','hAP ac lite',
-    'wAP ac','wAP-60G','mAP','mAP lite','Audience',
+    'wAP ac','Audience',
     'RBwAPGR-5HacD2HnD','Chateau LTE6 ac',
+  ]},
+  {label:'MikroTik — WiFi 4 / 60 GHz (legacy)', models:[
+    'mAP','mAP lite','wAP-60G',
   ]},
   {label:'Aruba / HPE — WiFi 6 / 6E', models:[
     'AP-505','AP-515','AP-535','AP-555',
     'AP-635','AP-655','AP-577 (outdoor)','AP-585 (outdoor)',
-    'AP-303H','AP-318 (outdoor)','Instant On AP22','Instant On AP25',
+    'AP-318 (outdoor)','Instant On AP22','Instant On AP25','Instant On AP32',
   ]},
   {label:'Aruba / HPE — WiFi 7', models:[
-    'AP-734','AP-735','AP-755','AP-770 (outdoor)','Instant On AP32',
+    'AP-734','AP-735','AP-755','AP-770 (outdoor)',
+  ]},
+  {label:'Aruba / HPE — WiFi 5 (legacy)', models:[
+    'AP-303H',
   ]},
   {label:'Cisco Catalyst — WiFi 6 / 6E', models:[
     'C9105AXI','C9115AXI','C9120AXI','C9130AXI',
@@ -329,6 +335,36 @@ export const SW_PORTS={
   // Netgear
   'GS308P':8,'GS108Tv3':8,'GS324T':24,'GS750E':48,
   'M4250-26G4XF-PoE+':24,'M4350-24G4XF':24,
+  // --- Catalog audit: routers/gateways + SFP switches. Counts are the headline
+  // data-port figure the model name encodes (matching the convention above);
+  // modular / multi-SKU core switches (Aruba CX 83xx, Cisco C9400) are left unset
+  // on purpose, so swPortCount() returns null and the port-usage check is skipped.
+  // UniFi gateways
+  'UXG-Lite':1,'UXG-Pro':1,'UXG-Max':4,
+  'UCG-Fiber':4,'UCG-Max':4,'UCG-Ultra':4,
+  'USG':2,'USG-Pro-4':3,'USG-3P':2,
+  'Dream Router':4,'Dream Router 7':3,'Dream Machine':4,
+  'Cloud Gateway Fiber':4,'Cloud Gateway Max':4,'Cloud Gateway Ultra':4,
+  // MikroTik routers (Home / SMB)
+  'hEX (RB750Gr4)':5,'hEX S (RB760iGS)':5,'hEX refresh':5,
+  'hAP mini':3,'hAP lite':4,'hAP':5,'hAP ac lite':5,'hAP ac²':5,'hAP ac³':5,
+  'hAP ax lite':4,'hAP ax²':5,'hAP ax³':5,
+  'RB4011iGS+RM':10,'RB4011iGS+5HacQ2HnD-IN':10,
+  'RB5009UG+S+IN':8,'RB5009UPr+S+IN':8,'RB5009UG+S+IN PoE':8,
+  'RB3011UiAS-RM':10,'RB2011UiAS-RM':10,'RB2011iL-RM':10,'RB2011iL-IN':10,
+  // MikroTik routers (ISP / Enterprise)
+  'L009UiGS-RM':8,'L009UiGS-2HaxD-IN':8,'L009UiGS-RM+Rack':8,
+  'CCR1009-7G-1C-1S+':8,'CCR1016-12G':12,'CCR1036-12G-4S':12,'CCR1036-8G-2S+':8,
+  'CCR1072-1G-8S+':8,'CCR2004-1G-12S+2XS':12,'CCR2004-16G-2S+':16,'CCR2004-1G-2XS-PCIe':2,
+  'CCR2116-12G-4S+':12,'CCR2216-1G-12XS-2XQ':12,
+  // MikroTik CRS switches
+  'CRS309-1G-8S+IN Rackmount':8,
+  'CRS310-1G-5S-4S+IN':9,'CRS310-1G-5S-4S+OUT':9,
+  'CRS318-1Fi-15Fr-2S':16,
+  'CRS326-4C+20G+2Q+RM':24,'CRS326-24S+2Q+RM':24,'CRS328-4C-20S-4S+RM':24,
+  'CRS504-4XQ-IN':4,'CRS510-8XS-2XQ-IN':8,'CRS518-16XS-2XQ-RM':16,'CRS520-4XS-16XQ-RM':16,
+  // TP-Link Omada / Netgear SFP switches (fixed-port)
+  'OmadaSX3008F':8,'SX6632YF':32,'M4500-32C':32,'XSM4324CV':24,
 };
 // Access ports for a model; null when unknown (skip the check). UniFi USW-*
 // names end in their port count, so we parse those as a fallback.
@@ -464,11 +500,12 @@ export const CAM_MODEL_GROUPS=[
   ]},
   {label:'Dahua', models:[
     'IPC-HDW3441T-AS (Dome 4MP)','IPC-HFW3441T-AS (Bullet 4MP)',
-    'IPC-HDBW5442H (5MP)','SD49225XA-HNR (PTZ)','Generic Dahua',
+    'IPC-HDBW5442H (4MP)','SD49225XA-HNR (PTZ)','Generic Dahua',
   ]},
   {label:'Reolink', models:[
-    'RLC-410W','RLC-810A 2.8mm','RLC-811A','RLC-820A','RLC-823A','RLC-823S2',
+    'CX820','RLC-410W','RLC-810A 2.8mm','RLC-811A','RLC-820A','RLC-823A','RLC-823S2',
     'RLC-833A','RLC-1212A','RLC-1224A','Duo 2 PoE','Duo 3 PoE','TrackMix PoE','Argus 4 Pro',
+    'Video Doorbell PoE',
   ]},
   {label:'Axis', models:[
     'M3045-V','M3046-V','M3057-PLVE','P3245-LV','Q6125-LE (PTZ)','Generic Axis',
@@ -488,50 +525,56 @@ export const CAM_MODELS=CAM_MODEL_GROUPS.flatMap(g=>g.models);
 // degrees, `range` is effective night-vision range in metres (used as
 // the default cone length on the map). Users can override either.
 export const CAM_SPECS={
-  // UniFi G5 — current gen
-  'G5 Pro':           {fov:96, range:30,  res:'4K',   poeW:7},
-  'G5 Bullet':        {fov:103,range:25,  res:'4MP',  poeW:5},
-  'G5 Dome':          {fov:102,range:15,  res:'4MP',  poeW:5},
-  'G5 Flex':          {fov:115,range:8,   res:'4MP',  poeW:5},
-  'G5 Turret Ultra':  {fov:100,range:30,  res:'4MP',  poeW:5},
+  // UniFi G5 — current gen. fov = widest horizontal angle (ui.com tech specs);
+  // range = base IR night-vision distance. PTZ entries model narrow-FOV + zoom reach.
+  'G5 Pro':           {fov:110,range:25,  res:'4K',   poeW:7},
+  'G5 Bullet':        {fov:84, range:9,   res:'4MP',  poeW:5},
+  'G5 Dome':          {fov:102,range:9,   res:'4MP',  poeW:5},
+  'G5 Flex':          {fov:102,range:6,   res:'4MP',  poeW:5},
+  'G5 Turret Ultra':  {fov:102,range:30,  res:'4MP',  poeW:5},
   'G5 PTZ':           {fov:75, range:80,  res:'4K',   poeW:30},
-  'G5 Dome Ultra':    {fov:115,range:20,  res:'4MP',  poeW:6},
-  'G5 Bullet Ultra':  {fov:115,range:30,  res:'4MP',  poeW:6},
+  'G5 Dome Ultra':    {fov:102,range:20,  res:'4MP',  poeW:6},
+  'G5 Bullet Ultra':  {fov:114,range:30,  res:'4MP',  poeW:6}, // 113.8° wide (zoom)
   // UniFi AI
-  'AI Pro':           {fov:110,range:35,  res:'4K',   poeW:13},
-  'AI 360':           {fov:360,range:15,  res:'5MP',  poeW:9},
-  'AI DSLR':          {fov:80, range:45,  res:'8MP',  poeW:13},
-  'AI Theta':         {fov:360,range:20,  res:'5MP',  poeW:13},
-  'AI Bullet':        {fov:110,range:35,  res:'4K',   poeW:13},
-  'AI LPR':           {fov:50, range:30,  res:'4K',   poeW:13},
+  'AI Pro':           {fov:110,range:25,  res:'4K',   poeW:13},
+  'AI 360':           {fov:360,range:9,   res:'5MP',  poeW:9},
+  'AI DSLR':          {fov:52, range:45,  res:'8MP',  poeW:13}, // 17mm lens; no IR (low-light sensor)
+  'AI Theta':         {fov:360,range:20,  res:'5MP',  poeW:13}, // modular lens; indoor
+  'AI Bullet':        {fov:85, range:25,  res:'4K',   poeW:13},
+  'AI LPR':           {fov:50, range:15,  res:'4K',   poeW:13}, // narrow FOV: plate-capture use
   // UniFi G4
-  'G4 Pro':           {fov:70, range:30,  res:'4K',   poeW:8},
-  'G4 Bullet':        {fov:100,range:25,  res:'4MP',  poeW:7},
-  'G4 Dome':          {fov:100,range:15,  res:'4MP',  poeW:7},
+  'G4 Pro':           {fov:110,range:15,  res:'4K',   poeW:8},
+  'G4 Bullet':        {fov:86, range:9,   res:'4MP',  poeW:7},
+  'G4 Dome':          {fov:102,range:9,   res:'4MP',  poeW:7},
   'G4 PTZ':           {fov:75, range:50,  res:'4K',   poeW:30},
-  'G4 Doorbell':      {fov:160,range:10,  res:'2MP',  poeW:7},
-  'G4 Doorbell Pro':  {fov:150,range:10,  res:'5MP',  poeW:7},
-  'G4 Instant':       {fov:115,range:8,   res:'2MP',  poeW:0},
+  'G4 Doorbell':      {fov:138,range:6,   res:'2MP',  poeW:7},
+  'G4 Doorbell Pro':  {fov:138,range:6,   res:'5MP',  poeW:7},
+  'G4 Instant':       {fov:102,range:6,   res:'2MP',  poeW:0},
   // UniFi G3
-  'G3 Pro':           {fov:85, range:25,  res:'1080p',poeW:8},
+  'G3 Pro':           {fov:108,range:25,  res:'1080p',poeW:8},
   'G3 Bullet':        {fov:84, range:25,  res:'1080p',poeW:8},
-  'G3 Dome':          {fov:115,range:10,  res:'1080p',poeW:8},
-  'G3 Flex':          {fov:115,range:8,   res:'1080p',poeW:5},
-  'G3 Instant':       {fov:115,range:5,   res:'1080p',poeW:0},
-  'G3 Micro':         {fov:115,range:5,   res:'1080p',poeW:0},
+  'G3 Dome':          {fov:100,range:10,  res:'1080p',poeW:8},
+  'G3 Flex':          {fov:87, range:6,   res:'1080p',poeW:5},
+  'G3 Instant':       {fov:111,range:6,   res:'1080p',poeW:0},
+  'G3 Micro':         {fov:124,range:5,   res:'1080p',poeW:0},
   // Hikvision
   'DS-2CD2143G2-I (Dome 4MP)':       {fov:103,range:30,res:'4MP',poeW:6},
   'DS-2CD2T46G2-2I (Bullet 4MP)':    {fov:103,range:60,res:'4MP',poeW:7},
-  'DS-2CD2386G2-IU (8MP)':           {fov:102,range:30,res:'8MP',poeW:8},
+  'DS-2CD2386G2-IU (8MP)':           {fov:111,range:30,res:'8MP',poeW:8},
   'DS-2DE4225IW-DE (PTZ)':           {fov:60, range:100,res:'2MP',poeW:18},
   'Generic Hikvision':               {fov:90, range:30,res:'4MP',poeW:8},
   // Dahua
   'IPC-HDW3441T-AS (Dome 4MP)':      {fov:101,range:30,res:'4MP',poeW:6},
   'IPC-HFW3441T-AS (Bullet 4MP)':    {fov:101,range:50,res:'4MP',poeW:7},
-  'IPC-HDBW5442H (5MP)':             {fov:96, range:30,res:'5MP',poeW:7},
+  // HDBW5442H-ZHE: 4MP 1/1.8" varifocal 2.7–12mm (wide 114°), IR 40m, 5W PoE.
+  'IPC-HDBW5442H (4MP)':             {fov:114,range:40,res:'4MP',poeW:5},
+  'IPC-HDBW5442H (5MP)':             {fov:114,range:40,res:'4MP',poeW:5}, // Legacy key (mislabel) for saved projects.
   'SD49225XA-HNR (PTZ)':             {fov:60, range:100,res:'2MP',poeW:30},
   'Generic Dahua':                   {fov:90, range:30,res:'4MP',poeW:8},
   // Reolink
+  // CX820: ColorX, no IR — full-colour night vision via warm spotlight. No official
+  // night-vision distance published; range is a conservative spotlight estimate.
+  'CX820':            {fov:93, range:15,  res:'4K',   poeW:12},
   'RLC-823A':         {fov:105,range:60,  res:'4K',   poeW:24},
   'RLC-1224A':        {fov:93, range:30,  res:'12MP', poeW:12},
   'RLC-820A':         {fov:87, range:30,  res:'4K',   poeW:12},
@@ -546,11 +589,15 @@ export const CAM_SPECS={
   'Duo 2 PoE': {fov:180,range:30, res:'8MP',  poeW:12},
   'Duo 3 PoE': {fov:180,range:30, res:'16MP', poeW:12},
   'RLC-823S2':        {fov:54.2,range:80, res:'4K',   poeW:24},
+  // Video Doorbell PoE: 5MP, 4:3. Widest horizontal FOV is the black variant
+  // (~134°); short range is the doorbell use-case. 802.3af; no draw published,
+  // poeW is a conservative af estimate.
+  'Video Doorbell PoE':{fov:134,range:5,  res:'5MP',  poeW:7},
   // Axis
-  'M3045-V':          {fov:118,range:0,   res:'1080p',poeW:4},
-  'M3046-V':          {fov:106,range:0,   res:'4MP',  poeW:4},
+  'M3045-V':          {fov:106,range:0,   res:'1080p',poeW:4},
+  'M3046-V':          {fov:128,range:0,   res:'4MP',  poeW:4}, // 2.4mm variant (1.8mm=152°)
   'M3057-PLVE':       {fov:360,range:15,  res:'6MP',  poeW:8},
-  'P3245-LV':         {fov:103,range:40,  res:'1080p',poeW:14},
+  'P3245-LV':         {fov:100,range:40,  res:'1080p',poeW:14},
   'Q6125-LE (PTZ)':   {fov:65, range:80,  res:'2MP',  poeW:30},
   'Generic Axis':     {fov:90, range:30,  res:'4MP',  poeW:8},
   // Bosch
@@ -559,8 +606,8 @@ export const CAM_SPECS={
   'AUTODOME IP starlight 5100i (PTZ)':{fov:60,range:80,res:'4MP',poeW:30},
   'Generic Bosch':                   {fov:90, range:30,res:'4MP',poeW:10},
   // Vivotek
-  'IB9387-HT':        {fov:108,range:50,  res:'5MP',  poeW:9},
-  'FD9389-EHTV':      {fov:111,range:30,  res:'5MP',  poeW:9},
+  'IB9387-HT':        {fov:100,range:50,  res:'5MP',  poeW:9},
+  'FD9389-EHTV':      {fov:95, range:30,  res:'5MP',  poeW:9},
   'SD9384-EHL (PTZ)': {fov:60, range:150, res:'2MP',  poeW:30},
   'Generic Vivotek':  {fov:90, range:30,  res:'4MP',  poeW:8},
   // Fallback
@@ -720,6 +767,26 @@ export const ROAMING_OVERLAP_DBM=-67;
 // slab with rebar at 5 GHz. User-configurable per-project.
 export const DEFAULT_FLOOR_SLAB_DB=18;
 
+// ── Access control (PoE door readers / hubs / intercoms) ────────────────────
+// Non-coverage PoE endpoints: a reader/hub draws PoE, takes one switch port and
+// a cable run, but has no RF or optical coverage to plan. poeW is the vendor's
+// max draw. Values verified against Ubiquiti UniFi Access tech specs.
+export const AC_MODEL_GROUPS=[
+  {label:'Ubiquiti UniFi Access', models:[
+    'UA-Hub','UA-Pro','UA-G2-Pro','UA-G2','UA-Lite',
+  ]},
+  {label:'Other', models:['Custom/Other']},
+];
+export const AC_MODELS=AC_MODEL_GROUPS.flatMap(g=>g.models);
+export const AC_SPECS={
+  'UA-Hub':       {poeW:40, kind:'controller'}, // door hub, 802.3bt
+  'UA-Pro':       {poeW:9,  kind:'reader'},      // 8.3 W spec, rounded up for budget
+  'UA-G2-Pro':    {poeW:6,  kind:'reader'},
+  'UA-G2':        {poeW:5,  kind:'reader'},
+  'UA-Lite':      {poeW:6,  kind:'reader'},
+  'Custom/Other': {poeW:5,  kind:'reader'},
+};
+
 // ── Device install status ──────────────────────────────────────────────────
 // Rollout lifecycle for APs / cameras / switches. Order matters: it's the
 // chronological pipeline, and "progress" = how far right the fleet has moved.
@@ -786,6 +853,9 @@ export const MODEL_IMAGE_PLACEHOLDERS={
   cam: _phSvg(`<rect x="50" y="32" width="48" height="24" rx="5"/>`
     +`<circle cx="68" cy="44" r="8"/><line x1="98" y1="44" x2="112" y2="44"/>`
     +`<line x1="112" y1="38" x2="112" y2="50"/>`,'camera'),
+  // Access control: wall reader panel with a card-tap target + card.
+  ac:  _phSvg(`<rect x="64" y="22" width="32" height="48" rx="5"/>`
+    +`<circle cx="80" cy="40" r="7"/><rect x="70" y="56" width="20" height="9" rx="2"/>`,'access reader'),
   // Switch: 1U chassis with a row of ports.
   sw:  _phSvg(`<rect x="38" y="34" width="84" height="22" rx="2"/>`
     +`<path d="M48 52v-6M57 52v-6M66 52v-6M75 52v-6M84 52v-6M93 52v-6M102 52v-6M111 52v-6"/>`,'switch'),

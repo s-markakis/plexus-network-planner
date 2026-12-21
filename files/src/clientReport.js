@@ -15,18 +15,18 @@ import { esc } from './html.js';
 const STRINGS = {
   en: {
     title: 'Network Proposal & Coverage Report',
-    summary: 'Summary', floors: ['Floor', 'Floors'], aps: 'Access points', cams: 'Cameras', sws: 'Switches',
+    summary: 'Summary', floors: ['Floor', 'Floors'], aps: 'Access points', cams: 'Cameras', acs: 'Access control', sws: 'Switches',
     coverage: 'WiFi coverage', clients: 'Devices supported',
     intro: (t) => `This document describes the network designed for ${t.site || 'your site'}: ${t.aps} WiFi access point${t.aps === 1 ? '' : 's'}`
-      + `${t.cams ? `, ${t.cams} camera${t.cams === 1 ? '' : 's'}` : ''} and ${t.sws} switch${t.sws === 1 ? '' : 'es'} across ${t.floors} floor${t.floors === 1 ? '' : 's'}.`
+      + `${t.cams ? `, ${t.cams} camera${t.cams === 1 ? '' : 's'}` : ''}${t.acs ? `, ${t.acs} access device${t.acs === 1 ? '' : 's'}` : ''} and ${t.sws} switch${t.sws === 1 ? '' : 'es'} across ${t.floors} floor${t.floors === 1 ? '' : 's'}.`
       + ` The design is predicted to cover ${t.coveragePct}% of the planned area with a usable WiFi signal.`,
-    floorCoverage: 'coverage', floorLine: (f) => `${f.aps} access point${f.aps === 1 ? '' : 's'} · ${f.cams} camera${f.cams === 1 ? '' : 's'}`,
+    floorCoverage: 'coverage', floorLine: (f) => `${f.aps} access point${f.aps === 1 ? '' : 's'} · ${f.cams} camera${f.cams === 1 ? '' : 's'}${f.acs ? ` · ${f.acs} access device${f.acs === 1 ? '' : 's'}` : ''}`,
     noPlan: 'No floor plan for this floor.',
     measured: 'Measured on site',
     measuredLine: (s) => `${s.n} measurement point${s.n === 1 ? '' : 's'} · average signal ${s.avg} dBm · weakest ${s.min} dBm · ${s.okPct}% of points at or above the ${s.target} dBm target`,
     legend: 'Coloured areas show where the WiFi signal is predicted to be usable. Stronger colour means stronger signal.',
     equipment: 'Equipment', category: 'Type', model: 'Model', qty: 'Qty',
-    kinds: { AP: 'Access point', Camera: 'Camera', Switch: 'Switch / router' },
+    kinds: { AP: 'Access point', Camera: 'Camera', Access: 'Access control', Switch: 'Switch / router' },
     cabling: 'Cabling', cablingLine: (c) => `${c.runs} network cable run${c.runs === 1 ? '' : 's'}, about ${c.totalM} m of cable in total (including slack).`,
     storage: 'Video recording', storageLine: (s) => `Recorder capacity for ${s.days} days of footage from all cameras: about ${s.size}.`,
     acceptance: 'Acceptance', acceptText: 'The installation described above has been completed and demonstrated.',
@@ -35,18 +35,18 @@ const STRINGS = {
   },
   el: {
     title: 'Πρόταση Δικτύου & Αναφορά Κάλυψης',
-    summary: 'Σύνοψη', floors: ['Όροφος', 'Όροφοι'], aps: 'Σημεία πρόσβασης WiFi', cams: 'Κάμερες', sws: 'Switches',
+    summary: 'Σύνοψη', floors: ['Όροφος', 'Όροφοι'], aps: 'Σημεία πρόσβασης WiFi', cams: 'Κάμερες', acs: 'Έλεγχος πρόσβασης', sws: 'Switches',
     coverage: 'Κάλυψη WiFi', clients: 'Υποστηριζόμενες συσκευές',
     intro: (t) => `Το έγγραφο περιγράφει το δίκτυο που σχεδιάστηκε για ${t.site || 'τον χώρο σας'}: ${t.aps} ${t.aps === 1 ? 'σημείο πρόσβασης' : 'σημεία πρόσβασης'} WiFi`
-      + `${t.cams ? `, ${t.cams} ${t.cams === 1 ? 'κάμερα' : 'κάμερες'}` : ''} και ${t.sws} ${t.sws === 1 ? 'switch' : 'switches'} σε ${t.floors} ${t.floors === 1 ? 'όροφο' : 'ορόφους'}.`
+      + `${t.cams ? `, ${t.cams} ${t.cams === 1 ? 'κάμερα' : 'κάμερες'}` : ''}${t.acs ? `, ${t.acs} ${t.acs === 1 ? 'συσκευή ελέγχου πρόσβασης' : 'συσκευές ελέγχου πρόσβασης'}` : ''} και ${t.sws} ${t.sws === 1 ? 'switch' : 'switches'} σε ${t.floors} ${t.floors === 1 ? 'όροφο' : 'ορόφους'}.`
       + ` Ο σχεδιασμός προβλέπεται να καλύπτει το ${t.coveragePct}% του χώρου με αξιοποιήσιμο σήμα WiFi.`,
-    floorCoverage: 'κάλυψη', floorLine: (f) => `${f.aps} ${f.aps === 1 ? 'σημείο πρόσβασης' : 'σημεία πρόσβασης'} · ${f.cams} ${f.cams === 1 ? 'κάμερα' : 'κάμερες'}`,
+    floorCoverage: 'κάλυψη', floorLine: (f) => `${f.aps} ${f.aps === 1 ? 'σημείο πρόσβασης' : 'σημεία πρόσβασης'} · ${f.cams} ${f.cams === 1 ? 'κάμερα' : 'κάμερες'}${f.acs ? ` · ${f.acs} ${f.acs === 1 ? 'συσκευή πρόσβασης' : 'συσκευές πρόσβασης'}` : ''}`,
     noPlan: 'Δεν υπάρχει κάτοψη για αυτόν τον όροφο.',
     measured: 'Μετρήσεις στον χώρο',
     measuredLine: (s) => `${s.n} ${s.n === 1 ? 'σημείο μέτρησης' : 'σημεία μέτρησης'} · μέσο σήμα ${s.avg} dBm · ασθενέστερο ${s.min} dBm · ${s.okPct}% των σημείων στον στόχο των ${s.target} dBm ή καλύτερα`,
     legend: 'Οι χρωματισμένες περιοχές δείχνουν πού το σήμα WiFi προβλέπεται αξιοποιήσιμο. Εντονότερο χρώμα σημαίνει ισχυρότερο σήμα.',
     equipment: 'Εξοπλισμός', category: 'Είδος', model: 'Μοντέλο', qty: 'Τεμ.',
-    kinds: { AP: 'Σημείο πρόσβασης', Camera: 'Κάμερα', Switch: 'Switch / router' },
+    kinds: { AP: 'Σημείο πρόσβασης', Camera: 'Κάμερα', Access: 'Έλεγχος πρόσβασης', Switch: 'Switch / router' },
     cabling: 'Καλωδίωση', cablingLine: (c) => `${c.runs} ${c.runs === 1 ? 'γραμμή' : 'γραμμές'} καλωδίου δικτύου, περίπου ${c.totalM} m καλωδίου συνολικά (με περιθώριο).`,
     storage: 'Καταγραφή βίντεο', storageLine: (s) => `Χωρητικότητα καταγραφικού για ${s.days} ημέρες από όλες τις κάμερες: περίπου ${s.size}.`,
     acceptance: 'Παραλαβή', acceptText: 'Η εγκατάσταση που περιγράφεται παραπάνω ολοκληρώθηκε και επιδείχθηκε.',
@@ -81,9 +81,10 @@ export function equipmentList(floors) {
   for (const f of floors || []) {
     for (const a of (f && f.APS) || []) add('AP', a.model);
     for (const c of (f && f.CAMS) || []) add('Camera', c.model);
+    for (const ac of (f && f.ACS) || []) add('Access', ac.model);
     for (const s of (f && f.SWS) || []) add('Switch', s.model);
   }
-  const order = { AP: 0, Camera: 1, Switch: 2 };
+  const order = { AP: 0, Camera: 1, Access: 2, Switch: 3 };
   return [...tally.values()].sort((a, b) => order[a.kind] - order[b.kind] || a.model.localeCompare(b.model));
 }
 
@@ -105,10 +106,10 @@ export function buildClientReportModel(p) {
     logoDataUrl: /^data:image\//.test(String(s.logoDataUrl || '')) ? s.logoDataUrl : '',
     site: s.siteCode || '', footerLine: s.footerLine || '',
     date: p.now || new Date(),
-    totals: { floors: floors.length, aps: count('APS'), cams: count('CAMS'), sws: count('SWS'), coveragePct: p.coveragePct, clients: p.clientCapacity },
+    totals: { floors: floors.length, aps: count('APS'), cams: count('CAMS'), acs: count('ACS'), sws: count('SWS'), coveragePct: p.coveragePct, clients: p.clientCapacity },
     floors: floors.map((f, i) => ({
       name: f.name || `Floor ${i + 1}`,
-      aps: (f.APS || []).length, cams: (f.CAMS || []).length,
+      aps: (f.APS || []).length, cams: (f.CAMS || []).length, acs: (f.ACS || []).length,
       src: (p.floorViews[i] || {}).src || '',
       overlay: (p.floorViews[i] || {}).overlay || null,
       pct: (p.floorViews[i] || {}).pct || 0,
@@ -193,7 +194,7 @@ ${m.tagline ? `<div class="tagline">${esc(m.tagline)}</div>` : ''}
 <h2><span>${esc(t.summary)}</span></h2>
 <p>${esc(t.intro({ ...T, site: m.site }))}</p>
 <div class="stats">
-${stat(T.coveragePct + '%', t.coverage)}${stat(T.aps, t.aps)}${T.cams ? stat(T.cams, t.cams) : ''}${stat(T.sws, t.sws)}${stat(T.floors, t.floors[T.floors === 1 ? 0 : 1])}${T.clients ? stat('~' + T.clients, t.clients) : ''}
+${stat(T.coveragePct + '%', t.coverage)}${stat(T.aps, t.aps)}${T.cams ? stat(T.cams, t.cams) : ''}${T.acs ? stat(T.acs, t.acs) : ''}${stat(T.sws, t.sws)}${stat(T.floors, t.floors[T.floors === 1 ? 0 : 1])}${T.clients ? stat('~' + T.clients, t.clients) : ''}
 </div>
 <p class="muted">${esc(t.legend)}</p>
 ${floors}

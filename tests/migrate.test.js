@@ -27,6 +27,14 @@ describe('migrateProject',()=>{
     const [data]=migrateProject({version:3,floors:[{id:'f1',APS:[],DZS:[],SWS:[]}]});
     expect(Array.isArray(data.floors[0].WALLS)).toBe(true);
   });
+  test('adds ACS array per floor and normalizes access devices',()=>{
+    const [data]=migrateProject({version:3,floors:[{id:'f1',APS:[],DZS:[],SWS:[],ACS:[{id:'ac1'}]}]});
+    expect(Array.isArray(data.floors[0].ACS)).toBe(true);
+    const ac=data.floors[0].ACS[0];
+    expect(ac.model).toBe('UA-G2');   // default model
+    expect(ac.swId).toBe('');
+    expect(ac.status).toBe('planned'); // inventory default
+  });
   test('v4 → current: adds settings + imgId',()=>{
     const [data]=migrateProject({version:4,floors:[{id:'f1',APS:[],DZS:[],SWS:[],WALLS:[]}]});
     expect(data.settings.company).toBe(DEFAULT_SETTINGS.company);

@@ -65,7 +65,7 @@ export function planDeviceModel(project, swId, opts = {}) {
   const accessPorts = [];
   const seenPorts = new Set();
   for (const f of floors) {
-    for (const [list, type] of [[f.APS, 'ap'], [f.CAMS, 'camera']]) {
+    for (const [list, type] of [[f.APS, 'ap'], [f.CAMS, 'camera'], [f.ACS, 'access']]) {
       for (const d of Array.isArray(list) ? list : []) {
         if (!d || d.swId !== swId) continue;
         const label = d.name || d.id;

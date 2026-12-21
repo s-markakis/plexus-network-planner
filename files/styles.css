@@ -946,6 +946,13 @@ body.theme-dark #heat-canvas{mix-blend-mode:screen;opacity:.55}
 }
 .cable-lbl-warn{fill:#c0382b}
 .cable-lbl-near{fill:#b8860b}
+/* Existing vs new runs (issue #17): new = planned (dashed blue, the default),
+   existing = already installed (solid green), so a field crew reads them apart. */
+.cable-line.cable-new{stroke:#1565c0;stroke-dasharray:4 3;}
+.cable-line.cable-existing{stroke:#2e7d32;stroke-dasharray:none;opacity:.6;}
+/* Cable routing waypoint handles, shown while a cabled device is selected. */
+.cable-vert{fill:var(--bg);stroke:#1565c0;stroke-width:1.6;cursor:grab;}
+.cable-vert:hover{fill:#1565c0;}
 /* Switch → switch/gateway uplink trunks: solid and heavier than device runs. */
 .uplink-line{
   stroke:#6a1b9a;stroke-width:2.6;opacity:.75;

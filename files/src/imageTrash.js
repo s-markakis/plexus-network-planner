@@ -11,7 +11,7 @@ export function imageIdsIn(floors, out = new Set()) {
   for (const f of floors || []) {
     if (!f) continue;
     if (f.imgId) out.add(f.imgId);
-    for (const k of ['APS', 'CAMS', 'SWS']) for (const it of f[k] || []) if (it && it.imgId) out.add(it.imgId);
+    for (const k of ['APS', 'CAMS', 'ACS', 'SWS']) for (const it of f[k] || []) if (it && it.imgId) out.add(it.imgId);
   }
   return out;
 }
