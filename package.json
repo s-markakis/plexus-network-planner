@@ -108,7 +108,8 @@
       "dist/**/*",
       "electron/**/*",
       "!node_modules/pdfjs-dist/**",
-      "!node_modules/@napi-rs/**"
+      "!node_modules/@napi-rs/**",
+      "!node_modules/node-pty/prebuilds/**"
     ],
     "mac": {
       "target": [
