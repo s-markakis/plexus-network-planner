@@ -73,6 +73,10 @@ import {importEsx,buildEsxZip} from './src/esx.js';
 import {CAM_RES_HPX,DORI_LEVELS,doriDistancesM,cameraBitrateMbps,storageGb} from './src/cameras.js';
 import {buildSampleProject} from './src/sampleProject.js';
 import {sshTarget,sshCommand,sshTargetIsSafe,sshVendor} from './src/sshConnect.js';
+import {mountSshConsole} from './src/sshConsoleUI.js';
+import {Terminal as XTerm} from '@xterm/xterm';
+import {FitAddon as XFit} from '@xterm/addon-fit';
+import '@xterm/xterm/css/xterm.css';
 import {
   idbPutImage, idbGetImage, idbDeleteImage,
   newImgId as _newImgId,
@@ -3955,6 +3959,22 @@ function connectSsh(item){
   }else if(cmd){toast(cmd);}
 }
 
+// Right-click → Open SSH console (desktop only). An xterm.js terminal in a modal
+// bound to a PTY running the system ssh in the main process (src/sshConsoleUI.js
+// + electron/sshConsole.cjs). Same validated, structured target as connectSsh.
+function showSshConsole(item){
+  const t=sshTarget(item);
+  if(!t){toast('No host or IP set for SSH');return;}
+  if(!sshTargetIsSafe(t)){toast('SSH: host, user or key contains characters that are not allowed');return;}
+  const native=window.plexusNative;
+  if(!(native&&native.sshConsoleOpen)){toast('The SSH console needs the desktop app');return;}
+  const wrap=document.createElement('div');wrap.className='ssh-console';
+  const host=document.createElement('div');host.className='ssh-console-term';wrap.appendChild(host);
+  const h=mountSshConsole({root:host,native,target:t,TerminalCtor:XTerm,FitCtor:XFit});
+  showModalNode('SSH · '+(t.user?t.user+'@':'')+t.host,wrap,null,()=>h.dispose());
+  setTimeout(()=>h.focus(),30);
+}
+
 // Shared device-image preview + per-device image-URL override. Used by the AP,
 // camera and switch panels. The <img> src resolves override → model map →
 // category placeholder; broken/offline URLs fall back to the same category
@@ -4714,6 +4734,8 @@ function openItemContextMenu(type,id,clientX,clientY){
   if(sshCommand(item)){
     items.push('-');
     items.push({label:'Connect via SSH',action:()=>connectSsh(item)});
+    if(window.plexusNative&&window.plexusNative.sshConsoleOpen)
+      items.push({label:'Open SSH console',action:()=>showSshConsole(item)});
   }
   items.push('-');
   items.push({label:'Delete',key:'Del',danger:true,action:()=>{qDel(id,type);}});

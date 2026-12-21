@@ -14,11 +14,11 @@ const { buildSshArgv } = require('./sshArgv.cjs');
 const MAX_SESSIONS = 8;
 
 /**
- * @param {{spawn:Function, platform?:string, env?:Object}} deps
+ * @param {{spawn:Function, platform?:any, env?:any}} deps
  *   spawn(file, args, opts) → a node-pty-like object:
  *   { onData(cb), onExit(cb), write(d), resize(cols,rows), kill() }
  */
-function createSshConsole({ spawn, platform = process.platform, env = process.env } = {}) {
+function createSshConsole({ spawn, platform = process.platform, env = process.env }) {
   /** @type {Map<string,{pty:any,onData:?Function,onExit:?Function}>} */
   const sessions = new Map();
   let seq = 0;

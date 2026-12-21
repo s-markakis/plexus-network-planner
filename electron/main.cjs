@@ -102,7 +102,7 @@ function createWindow() {
     }
   });
 
-  mainWindow.on('closed', () => { mainWindow = null; });
+  mainWindow.on('closed', () => { if (_sshConsole) _sshConsole.closeAll(); mainWindow = null; });
 }
 
 // A minimal app menu: keep the standard edit/view/window roles (copy-paste,
@@ -475,6 +475,37 @@ function openTerminalArgv(built) {
 }
 
 handle('ssh:open-terminal', async (_e, t = {}) => openSshTerminal(t));
+
+// ── Embedded SSH console ────────────────────────────────────────────────────
+// A PTY per session running the user's system ssh (same validator and trust
+// model as ssh:open-terminal — argv rebuilt by buildSshArgv, no password on the
+// command line). Output is streamed to the renderer's xterm.js view. node-pty
+// is loaded lazily so a build without the native module still runs; the open
+// handler then returns a clear error instead of crashing.
+const { createSshConsole } = require('./sshConsole.cjs');
+let _sshConsole = null, _sshConsoleErr = '';
+function sshConsole() {
+  if (_sshConsole || _sshConsoleErr) return _sshConsole;
+  try {
+    const pty = require('node-pty');
+    _sshConsole = createSshConsole({ spawn: pty.spawn });
+  } catch (e) {
+    _sshConsoleErr = 'The embedded SSH console needs node-pty, which failed to load: ' + ((e && e.message) || e);
+  }
+  return _sshConsole;
+}
+handle('ssh-console:open', async (_e, t = {}, size = {}) => {
+  const con = sshConsole();
+  if (!con) return { ok: false, error: _sshConsoleErr };
+  const r = con.open(t, { cols: size.cols, rows: size.rows });
+  if (!r.ok) return r;
+  con.onData(r.id, (data) => { if (mainWindow) mainWindow.webContents.send('ssh-console:data', { id: r.id, data }); });
+  con.onExit(r.id, (code) => { if (mainWindow) mainWindow.webContents.send('ssh-console:exit', { id: r.id, code }); });
+  return r;
+});
+handle('ssh-console:input', async (_e, id, data) => { const c = sshConsole(); if (c) c.input(id, data); return { ok: true }; });
+handle('ssh-console:resize', async (_e, id, cols, rows) => { const c = sshConsole(); if (c) c.resize(id, cols, rows); return { ok: true }; });
+handle('ssh-console:close', async (_e, id) => { const c = sshConsole(); if (c) c.close(id); return { ok: true }; });
 
 // ── Plan → device: rosconf dry run ─────────────────────────────────────────
 // Writes the generated script to the app's data directory and opens a terminal

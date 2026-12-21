@@ -23,6 +23,16 @@ if (location.protocol === 'file:' && window.top === window && !window.opener) co
   // Drift check: read a device's configuration (read-only, fixed command per
   // vendor chosen in the main process — the renderer cannot supply a command).
   sshPullConfig: (target) => ipcRenderer.invoke('ssh:pull-config', target),
+  // Embedded SSH console: a PTY running the system ssh in the main process,
+  // streamed to an xterm.js view. Structured target fields only (validated and
+  // rebuilt in the main process, like openSshTerminal); keystrokes and resizes
+  // flow by session id; output/exit arrive on the listener callbacks.
+  sshConsoleOpen: (target, size) => ipcRenderer.invoke('ssh-console:open', target, size),
+  sshConsoleInput: (id, data) => ipcRenderer.invoke('ssh-console:input', id, data),
+  sshConsoleResize: (id, cols, rows) => ipcRenderer.invoke('ssh-console:resize', id, cols, rows),
+  sshConsoleClose: (id) => ipcRenderer.invoke('ssh-console:close', id),
+  onSshConsoleData: (cb) => { ipcRenderer.on('ssh-console:data', (_e, m) => cb(m)); },
+  onSshConsoleExit: (cb) => { ipcRenderer.on('ssh-console:exit', (_e, m) => cb(m)); },
   // Plan → device: write the generated script and open a terminal running
   // `rosconf apply … -f <file>` as a DRY RUN. The main process never adds
   // --apply; pushing to the device is the user's own step in that terminal.
