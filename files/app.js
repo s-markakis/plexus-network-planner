@@ -260,7 +260,7 @@ const CREDS=createCredsSession({getFloors:()=>FLOORS,onVaultReady:()=>autosave(t
 let FLOORS=[{id:'f1',name:'Floor 1',img:'',imgName:'',APS:[],DZS:[],SWS:[],WALLS:[],CAMS:[],ANNOS:[],SAMPLES:[],scaleM:100}];
 let curFloor=0;
 let nid=1;
-let mode='add';
+let mode='sel';
 let selId=null,selType=null;
 let showOL=false,showHeat=false,showGrid=false;
 let showCoverage=true;  // coverage circles/polygons. Toggle to declutter the map.
@@ -3845,9 +3845,41 @@ function updateScaleBar(){
 
 // ═══ TOGGLES ══════════════════════════════════════
 function toggleOL(){showOL=!showOL;document.getElementById('btn-ol').classList.toggle('active',showOL);document.getElementById('leg-ol').style.display=showOL?'flex':'none';render();}
-function toggleHeat(){showHeat=!showHeat;document.getElementById('btn-heat').classList.toggle('active',showHeat);render();}
+function toggleHeat(){showHeat=!showHeat;document.querySelectorAll('[data-action="toggle-heat"]').forEach(b=>b.classList.toggle('active',showHeat));render();}
 function toggleGrid(){showGrid=!showGrid;document.getElementById('btn-grid').classList.toggle('active',showGrid);render();}
 function toggleCables(){showCables=!showCables;document.getElementById('btn-cables').classList.toggle('active',showCables);render();}
+
+// Float-panel drag: the Simulation and Console panels sit over the canvas, so a
+// technician can pull them onto empty space by the header. Switches to left/top
+// positioning and clamps into the panel's positioned ancestor.
+function makeDraggable(panel,handle){
+  if(!panel||!handle)return;
+  let sx,sy,ox,oy,drag=false,pid=null;
+  handle.addEventListener('pointerdown',e=>{
+    if(e.button!==0||e.target.closest('button,select,input,a,textarea'))return;
+    const r=panel.getBoundingClientRect();
+    const par=panel.offsetParent||document.body;
+    const pr=par.getBoundingClientRect();
+    ox=r.left-pr.left; oy=r.top-pr.top;
+    panel.style.left=ox+'px'; panel.style.top=oy+'px'; panel.style.right='auto';
+    sx=e.clientX; sy=e.clientY; drag=true; pid=e.pointerId;
+    handle.setPointerCapture(pid); e.preventDefault();
+  });
+  handle.addEventListener('pointermove',e=>{
+    if(!drag)return;
+    const par=panel.offsetParent||document.body;
+    const pr=par.getBoundingClientRect();
+    let nx=ox+(e.clientX-sx), ny=oy+(e.clientY-sy);
+    nx=Math.max(0,Math.min(nx,Math.max(0,pr.width-panel.offsetWidth)));
+    ny=Math.max(0,Math.min(ny,Math.max(0,pr.height-panel.offsetHeight)));
+    panel.style.left=nx+'px'; panel.style.top=ny+'px';
+  });
+  const end=()=>{if(drag&&pid!=null){try{handle.releasePointerCapture(pid);}catch{}}drag=false;pid=null;};
+  handle.addEventListener('pointerup',end);
+  handle.addEventListener('pointercancel',end);
+}
+makeDraggable(document.getElementById('sim-panel'),document.querySelector('#sim-panel .sim-panel-head'));
+makeDraggable(document.getElementById('cli-panel'),document.querySelector('#cli-panel .cli-panel-head'));
 function toggleCoverage(){
   showCoverage=!showCoverage;
   document.getElementById('btn-cov').classList.toggle('active',showCoverage);
@@ -4732,8 +4764,10 @@ function buildFloorOverlaySVG(floor,imgEl){
     const ls=Math.max(8,Math.min(14,r*.17)).toFixed(1);
     const col=safeColor(ap.color);
     const oc=col||({strong:'#000',medium:'rgba(0,0,0,.55)',weak:'rgba(0,0,0,.3)'}[ap.sig]);
-    const of=col?hexToRgba(col,.08):({strong:'rgba(0,0,0,.04)',medium:'rgba(0,0,0,.035)',weak:'rgba(0,0,0,.025)'}[ap.sig]);
-    const innerFill=col?hexToRgba(col,.12):'rgba(0,0,0,.05)';
+    // Coverage wash: the default (uncoloured) greyscale was so faint it read as
+    // "no data" to technicians — lifted so the on-by-default view shows coverage.
+    const of=col?hexToRgba(col,.12):({strong:'rgba(0,0,0,.07)',medium:'rgba(0,0,0,.055)',weak:'rgba(0,0,0,.04)'}[ap.sig]);
+    const innerFill=col?hexToRgba(col,.18):'rgba(0,0,0,.11)';
     const dotFill=col||'#000';
     const lblFill=col||'#000';
     const sw={strong:'1.5',medium:'1.2',weak:'1'}[ap.sig];
