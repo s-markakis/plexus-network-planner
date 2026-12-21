@@ -520,7 +520,9 @@ For a device behind a jump host instead of a VPN, add a `Host` block with
 <details>
 <summary><strong>Live operation (desktop)</strong></summary>
 
-- **Right-click → Connect via SSH** (macOS/Linux/Windows terminal).
+- **Right-click → Connect via SSH** — the OS terminal, or an **embedded xterm.js
+  console** in-app (a PTY running the system `ssh`, so `~/.ssh/config`, `known_hosts`
+  and the agent apply).
 - **Per-device credentials** + optional SSH key; **encrypted credentials vault**.
 - **Fail-closed** ssh-argv validation; **no password on argv**.
 - **UniFi controller sync** (pull as-built / push channel-power); **live WiFi survey**.
@@ -704,7 +706,6 @@ passphrase is set.
 ## Roadmap
 
 - EIGRP and IPv6 in the simulator (today: static + OSPF + RIP, IPv4)
-- Embedded SSH console in Operate mode (today: launches the OS terminal)
 - Live state on the map from argus (link up/down, clients, PoE draw)
 - EtherChannel and HSRP/VRRP
 - Device config export for Cisco IOS and UniFi (today: RouterOS 7)

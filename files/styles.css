@@ -1891,3 +1891,7 @@ button.ckt-hop{cursor:pointer}button.ckt-hop:hover{border-color:var(--ink-45)}
 .topbar .btn[data-tip][data-action="calibrate-scale"]::after{left:auto;right:0}
 @media (min-width:1501px){.topbar-tools .btn[data-tip]::after{display:none}}
 .topbar .btn[data-tip]:hover::after,.topbar .btn[data-tip]:focus-visible::after{opacity:1}
+/* Embedded SSH console — the xterm.js terminal sits in a sized dark panel. */
+.ssh-console{display:flex;flex-direction:column;width:min(80vw,820px)}
+.ssh-console-term{width:100%;height:min(60vh,460px);background:#14140e;border-radius:var(--r-2);padding:8px 10px;overflow:hidden}
+.ssh-console-term .xterm{height:100%}
