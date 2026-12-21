@@ -6,6 +6,14 @@
 // number (6 GHz and 5 GHz channel numbers overlap). A sample that reaches no
 // AP is reported unmatched, never invented.
 //
+// Two honest limitations of this heuristic (the survey CSV carries no ground-
+// truth "which AP" label, so there is no way around them here): the match
+// relies on the *uncalibrated* model being directionally right, so in a heavy-
+// wall building where the model is badly off a sample can be assigned to the
+// wrong AP; and a sample beyond every AP's predicted range is dropped as
+// unmatched, which skews the fit toward the stronger-signal regime. Both are
+// surfaced in the returned counts (unmatched) rather than hidden.
+//
 // Pure: no DOM. Pixel dimensions come from a `dimsOf(floor)` resolver so this
 // stays testable without an image; the app passes its floorDims().
 

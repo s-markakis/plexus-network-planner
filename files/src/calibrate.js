@@ -150,8 +150,7 @@ function fitBand(points, cfg) {
   const after = { n: nFit, offsetDb, walls };
   const rmseBefore = rmse(points, before, MATERIALS);
   const rmseAfter = rmse(points, after, MATERIALS);
-  // R² of the fit against the measurements.
-  const mean = Y.reduce((a, b) => a + b, 0) / n; // note: against raw measured below
+  // R² of the fit against the raw measured RSSI.
   let ssTot = 0, ssRes = 0;
   const mMeas = points.reduce((a, p) => a + p.measuredDbm, 0) / n;
   for (const p of points) {
@@ -159,7 +158,6 @@ function fitBand(points, cfg) {
     ssRes += (p.measuredDbm - predictDbm(p, after, MATERIALS)) ** 2;
   }
   const r2 = ssTot > 0 ? 1 - ssRes / ssTot : 1;
-  void mean;
 
   return {
     status: 'ok', n: nFit, offsetDb, walls, fittedMaterials: fitted,
