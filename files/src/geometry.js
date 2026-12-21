@@ -38,6 +38,9 @@ const fin = /** @type {(v:unknown)=>v is number} */ (Number.isFinite);
  *                                  band's frequency + model exponent + wall dB)
  *                                  instead of the per-radius heuristic.
  * @property {number=} freqMhz    Carrier frequency override for the physical model.
+ * @property {Object=} cal        Survey calibration, keyed by band ('2.4'|'5'|'6').
+ *                                Each entry {n, offsetDb, walls} overrides the model
+ *                                for that band on scaled projects (see calibrate.js).
  */
 
 // Wall-material attenuation table. `loss` is approximate signal attenuation
@@ -118,10 +121,11 @@ export const PROP_N={
  * @param {number} dM
  * @param {number} fMhz
  * @param {string=} modelKey
+ * @param {number=} nOverride  survey-calibrated exponent, overrides the model's
  * @returns {number}
  */
-export function pathLossDb(dM,fMhz,modelKey){
-  const n=PROP_N[modelKey??'logd']??PROP_N.logd;
+export function pathLossDb(dM,fMhz,modelKey,nOverride){
+  const n=Number.isFinite(nOverride)?/**@type{number}*/(nOverride):(PROP_N[modelKey??'logd']??PROP_N.logd);
   const d=Math.max(0.5,dM);
   return 20*Math.log10(fMhz)-27.55 + 10*n*Math.log10(d);
 }
@@ -411,6 +415,10 @@ export function dbmAt(ap,sx,sy,imgW,imgH,walls,opts){
   const headingDeg=(opts&&typeof opts==='object'&&typeof opts.headingDeg==='number')?opts.headingDeg:0;
   const modelKey=(opts&&typeof opts==='object'&&typeof opts.model==='string')?opts.model:'logd';
   const pe=PROP_EXPONENT[modelKey]??PROP_EXPONENT.logd;
+  // Survey calibration for this AP's band (scaled projects only). When present,
+  // it overrides the path-loss exponent, wall dB and adds a systematic offset —
+  // see src/calibrate.js, which fits exactly these from measured samples.
+  const cal=(opts&&typeof opts==='object'&&opts.cal&&opts.cal[bandKey(ap.freq)])||null;
   const eirp=(opts&&typeof opts==='object'&&fin(opts.eirpDbm))?opts.eirpDbm:effectiveEirp(ap);
   // EIRP delta vs. the model baseline (logd assumes 20 dBm EIRP → -55 dBm at the
   // edge). Higher-PE models drop the edge value so larger PE = faster real-world
@@ -431,8 +439,8 @@ export function dbmAt(ap,sx,sy,imgW,imgH,walls,opts){
     const px=wallToPx(wl,imgW,imgH);
     const t=rayWallIntersect(ax,ay,sx,sy,px.x1,px.y1,px.x2,px.y2);
     if(t!==null){
-      const mat=WALL_MATERIALS[wl.material]||WALL_MATERIALS.drywall;
-      lossDb+=mat.loss*bf;
+      const matKey=(typeof wl.material==='string'&&WALL_MATERIALS[wl.material])?wl.material:'drywall';
+      lossDb+=(cal&&fin(cal.walls&&cal.walls[matKey]))?cal.walls[matKey]:WALL_MATERIALS[matKey].loss*bf;
     }
   }
   if(dist > ap.r*attenuationFactor(lossDb))return null;
@@ -442,11 +450,41 @@ export function dbmAt(ap,sx,sy,imgW,imgH,walls,opts){
   const mpp=(opts&&typeof opts==='object'&&fin(opts.metersPerPx)&&opts.metersPerPx>0)?opts.metersPerPx:null;
   if(mpp){
     const fMhz=(opts&&typeof opts==='object'&&fin(opts.freqMhz))?opts.freqMhz:bandFreqMhz(ap.freq);
+    if(cal)return eirp - pathLossDb(dist*mpp,fMhz,modelKey,cal.n) - lossDb + (fin(cal.offsetDb)?cal.offsetDb:0);
     return eirp - pathLossDb(dist*mpp,fMhz,modelKey) - lossDb;
   }
   const dRatio=Math.max(0.05,dist/ap.r);
   const fsLoss=pe*Math.log10(1/dRatio);
   return edgeDbm + fsLoss - lossDb + eirpBoost;
+}
+
+// Count the walls crossed on the straight segment from an AP to a point, by
+// material — the raw input a survey calibration needs (each crossing is one
+// term of the wall-loss sum). Uses the same ray test as dbmAt, so the counts
+// line up exactly with what the model charges for. Returns a key→count map
+// over WALL_MATERIALS; unknown materials fall back to drywall, as dbmAt does.
+/**
+ * @param {APLike} ap
+ * @param {number} sx @param {number} sy
+ * @param {number} imgW @param {number} imgH
+ * @param {WallLike[]} walls
+ * @returns {Object<string,number>}
+ */
+export function wallCrossings(ap,sx,sy,imgW,imgH,walls){
+  /** @type {Object<string,number>} */
+  const counts={};
+  for(const k of Object.keys(WALL_MATERIALS))counts[k]=0;
+  if(!fin(ap.fx)||!fin(ap.fy))return counts;
+  const ax=ap.fx*imgW, ay=ap.fy*imgH;
+  for(const wl of walls||[]){
+    const px=wallToPx(wl,imgW,imgH);
+    const t=rayWallIntersect(ax,ay,sx,sy,px.x1,px.y1,px.x2,px.y2);
+    if(t!==null){
+      const matKey=(typeof wl.material==='string'&&WALL_MATERIALS[wl.material])?wl.material:'drywall';
+      counts[matKey]++;
+    }
+  }
+  return counts;
 }
 
 // SNR (dB) for a single AP at a sample point. Returns null when out of reach.

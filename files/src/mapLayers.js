@@ -432,6 +432,7 @@ export function renderSampleLayer(layer, ctx){
         eirpDbm:effectiveEirp(ap),
         model:propModel,
         metersPerPx:(ctx.scaleM||100)/100,
+        cal:ctx.cal,
       });
       if(d!==null&&d>predicted)predicted=d;
     }
@@ -482,6 +483,7 @@ export function renderRoamingLayer(layer, ctx){
           eirpDbm:effectiveEirp(ap),
           model:propModel,
           metersPerPx:(ctx.scaleM||100)/100,
+          cal:ctx.cal,
         });
         if(dbm!==null && dbm>=ROAMING_OVERLAP_DBM){n++;if(n>=2)break;}
       }
