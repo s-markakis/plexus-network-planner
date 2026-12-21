@@ -48,8 +48,10 @@ export function mountSshConsole({ root, native, target, TerminalCtor, FitCtor, o
   }).catch((e) => { if (!disposed) status(String((e && e.message) || e)); });
 
   const inputSub = term.onData((data) => { if (id != null) native.sshConsoleInput(id, data); });
-  native.onSshConsoleData((m) => { if (!disposed && m && m.id === id && id != null) term.write(m.data); });
-  native.onSshConsoleExit((m) => {
+  // Keep the removers — these must be torn down on dispose or the bridge's
+  // ipcRenderer listeners accumulate every time a console is reopened.
+  const offData = native.onSshConsoleData((m) => { if (!disposed && m && m.id === id && id != null) term.write(m.data); });
+  const offExit = native.onSshConsoleExit((m) => {
     if (disposed || !m || m.id !== id || id == null) return;
     term.write('\r\n\x1b[90m[session closed]\x1b[0m\r\n');
     id = null;
@@ -65,6 +67,8 @@ export function mountSshConsole({ root, native, target, TerminalCtor, FitCtor, o
   function dispose() {
     if (disposed) return;
     disposed = true;
+    try { if (typeof offData === 'function') offData(); } catch (_) { /* gone */ }
+    try { if (typeof offExit === 'function') offExit(); } catch (_) { /* gone */ }
     try { inputSub && inputSub.dispose && inputSub.dispose(); } catch (_) { /* gone */ }
     if (ro) { try { ro.disconnect(); } catch (_) { /* gone */ } }
     if (id != null) { try { native.sshConsoleClose(id); } catch (_) { /* gone */ } }

@@ -26,13 +26,15 @@ if (location.protocol === 'file:' && window.top === window && !window.opener) co
   // Embedded SSH console: a PTY running the system ssh in the main process,
   // streamed to an xterm.js view. Structured target fields only (validated and
   // rebuilt in the main process, like openSshTerminal); keystrokes and resizes
-  // flow by session id; output/exit arrive on the listener callbacks.
+  // flow by session id; output/exit arrive on the listener callbacks. The on*
+  // subscribers return a remover — a console that opens and closes repeatedly
+  // must unsubscribe, or ipcRenderer listeners pile up for the renderer's life.
   sshConsoleOpen: (target, size) => ipcRenderer.invoke('ssh-console:open', target, size),
   sshConsoleInput: (id, data) => ipcRenderer.invoke('ssh-console:input', id, data),
   sshConsoleResize: (id, cols, rows) => ipcRenderer.invoke('ssh-console:resize', id, cols, rows),
   sshConsoleClose: (id) => ipcRenderer.invoke('ssh-console:close', id),
-  onSshConsoleData: (cb) => { ipcRenderer.on('ssh-console:data', (_e, m) => cb(m)); },
-  onSshConsoleExit: (cb) => { ipcRenderer.on('ssh-console:exit', (_e, m) => cb(m)); },
+  onSshConsoleData: (cb) => { const h = (_e, m) => cb(m); ipcRenderer.on('ssh-console:data', h); return () => ipcRenderer.removeListener('ssh-console:data', h); },
+  onSshConsoleExit: (cb) => { const h = (_e, m) => cb(m); ipcRenderer.on('ssh-console:exit', h); return () => ipcRenderer.removeListener('ssh-console:exit', h); },
   // Plan → device: write the generated script and open a terminal running
   // `rosconf apply … -f <file>` as a DRY RUN. The main process never adds
   // --apply; pushing to the device is the user's own step in that terminal.

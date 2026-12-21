@@ -22,12 +22,13 @@ const fakeFit = () => ({ fit() {} });
 function fakeNative(openResult = /** @type {any} */ ({ ok: true, id: 's1' })) {
   const n = {
     opens: [], inputs: [], resizes: [], closes: [], _data: null, _exit: null,
+    offData: vi.fn(), offExit: vi.fn(),
     sshConsoleOpen: vi.fn((target, size) => { n.opens.push({ target, size }); return Promise.resolve(openResult); }),
     sshConsoleInput: vi.fn((id, d) => n.inputs.push([id, d])),
     sshConsoleResize: vi.fn((id, c, r) => n.resizes.push([id, c, r])),
     sshConsoleClose: vi.fn((id) => n.closes.push(id)),
-    onSshConsoleData: (cb) => { n._data = cb; },
-    onSshConsoleExit: (cb) => { n._exit = cb; },
+    onSshConsoleData: (cb) => { n._data = cb; return n.offData; },
+    onSshConsoleExit: (cb) => { n._exit = cb; return n.offExit; },
   };
   return n;
 }
@@ -81,6 +82,16 @@ describe('mountSshConsole', () => {
     const n = opts.term.written.length;
     native._data({ id: 's1', data: 'late' });
     expect(opts.term.written.length).toBe(n); // disposed → dropped
+  });
+
+  it('dispose() unsubscribes the data/exit listeners (no bridge-listener leak)', async () => {
+    const native = fakeNative();
+    const h = mount(native);
+    await Promise.resolve(); await Promise.resolve();
+    expect(native.offData).not.toHaveBeenCalled();
+    h.dispose();
+    expect(native.offData).toHaveBeenCalledTimes(1);
+    expect(native.offExit).toHaveBeenCalledTimes(1);
   });
 
   it('shows the error in the terminal when the session fails to open, without throwing', async () => {
