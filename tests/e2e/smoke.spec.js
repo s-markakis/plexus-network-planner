@@ -22,11 +22,12 @@ test('app boots without errors and shows empty state', async ({page}) => {
 
 test('mode toolbar switches the active tool', async ({page}) => {
   await page.goto('/');
-  // Add AP is the default active tool.
-  await expect(page.locator('#btn-add')).toHaveClass(/active/);
-  await page.locator('#btn-sel').click();
+  // Select is the default active tool — placement tools are opt-in, so opening a
+  // project to review it doesn't leave Add armed.
   await expect(page.locator('#btn-sel')).toHaveClass(/active/);
-  await expect(page.locator('#btn-add')).not.toHaveClass(/active/);
+  await page.locator('#btn-add').click();
+  await expect(page.locator('#btn-add')).toHaveClass(/active/);
+  await expect(page.locator('#btn-sel')).not.toHaveClass(/active/);
 });
 
 test('annotation mode reveals the sub-tool bar', async ({page}) => {

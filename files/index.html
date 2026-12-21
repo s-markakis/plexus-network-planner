@@ -175,14 +175,15 @@
     </div>
     </div>
     </span>
+    <button class="btn" id="btn-heat-top" data-action="toggle-heat" data-tip="Signal heatmap (H)"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg><span>Heatmap</span></button>
     <div class="tsep"></div>
-    <button class="btn" data-action="auto-place" title="Auto-place APs to reach target coverage"><svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg><span>Auto-place</span></button>
-    <button class="btn" data-action="auto-channel" title="Auto-assign channels (graph coloring)"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg><span>Auto-channel</span></button>
-    <button class="btn" data-action="auto-power" title="Auto-tune per-AP Tx power"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg><span>Auto-power</span></button>
-    <button class="btn" data-action="show-poe" title="PoE budget summary"><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg><span>PoE</span></button>
-    <button class="btn" data-action="auto-assign-sw" title="Assign APs/cameras to nearest switch"><svg class="ic" aria-hidden="true"><use href="#i-cable"/></svg><span>Auto-cable</span></button>
-    <button class="btn" data-action="show-topology" title="Switch uplink tree & port usage"><svg class="ic" aria-hidden="true"><use href="#i-tree"/></svg><span>Topology</span></button>
-    <button class="btn" data-action="show-validation" title="Validate network wiring & PoE"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span>Validate</span></button>
+    <button class="btn" data-action="auto-place" data-tip="Auto-place APs to reach target coverage"><svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg><span>Auto-place</span></button>
+    <button class="btn" data-action="auto-channel" data-tip="Auto-assign channels (graph coloring)"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg><span>Auto-channel</span></button>
+    <button class="btn" data-action="auto-power" data-tip="Auto-tune per-AP Tx power"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg><span>Auto-power</span></button>
+    <button class="btn" data-action="show-poe" data-tip="PoE budget summary"><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg><span>PoE</span></button>
+    <button class="btn" data-action="auto-assign-sw" data-tip="Assign APs/cameras to nearest switch"><svg class="ic" aria-hidden="true"><use href="#i-cable"/></svg><span>Auto-cable</span></button>
+    <button class="btn" data-action="show-topology" data-tip="Switch uplink tree & port usage"><svg class="ic" aria-hidden="true"><use href="#i-tree"/></svg><span>Topology</span></button>
+    <button class="btn" data-action="show-validation" data-tip="Validate network wiring & PoE"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span>Validate</span></button>
     </span>
 
     <div class="topbar-spacer"></div>
@@ -192,7 +193,7 @@
       <span class="scale-lbl">Scale</span>
       <input id="scale-m" type="number" min="0.01" step="any" value="100" class="scale-in" data-input-action="update-scale"/>
       <span class="scale-lbl">m / 100 px</span>
-      <button class="btn btn-ghost" data-action="calibrate-scale" title="Set scale by measuring a known dimension on the plan"><svg class="ic" aria-hidden="true"><use href="#i-ruler"/></svg><span>Calibrate</span></button>
+      <button class="btn btn-ghost" data-action="calibrate-scale" data-tip="Set scale by measuring a known dimension on the plan"><svg class="ic" aria-hidden="true"><use href="#i-ruler"/></svg><span>Calibrate</span></button>
       <div class="tsep"></div>
       <span class="scale-lbl">Coverage</span>
       <span id="cov-pct" class="cov-val">—</span>
@@ -241,8 +242,8 @@
       <!-- Floating over the map: drawing tools (left) and floor tabs (top). -->
       <div class="tool-palette" id="tool-palette">
     <div class="toolstrip" role="toolbar" aria-label="Drawing tools">
-      <button class="btn-tool active" id="btn-add" data-action="set-mode" data-arg="add" data-modes="design" title="Add AP (A)" aria-label="Add AP"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></button>
-      <button class="btn-tool" id="btn-sel" data-action="set-mode" data-arg="sel" title="Select (S)" aria-label="Select"><svg class="ic" aria-hidden="true"><use href="#i-cursor"/></svg></button>
+      <button class="btn-tool" id="btn-add" data-action="set-mode" data-arg="add" data-modes="design" title="Add AP (A)" aria-label="Add AP"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></button>
+      <button class="btn-tool active" id="btn-sel" data-action="set-mode" data-arg="sel" title="Select (S)" aria-label="Select"><svg class="ic" aria-hidden="true"><use href="#i-cursor"/></svg></button>
       <button class="btn-tool" id="btn-dz" data-action="set-mode" data-arg="dz" data-modes="design" title="Dead Zone (D)" aria-label="Dead Zone"><svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg></button>
       <button class="btn-tool" id="btn-sw" data-action="set-mode" data-arg="sw" data-modes="design simulate operate" title="Switch/Router (W)" aria-label="Switch / Router"><svg class="ic" aria-hidden="true"><use href="#i-switch"/></svg></button>
       <button class="btn-tool" id="btn-cam" data-action="set-mode" data-arg="cam" data-modes="design" title="Camera (C)" aria-label="Camera"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg></button>
@@ -264,7 +265,7 @@
     <button class="ftab-add" data-action="add-floor" title="Add floor"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
   </div>
 
-      <div class="hint-bar" id="hint-bar" role="status" aria-live="polite">Click map to place an AP</div>
+      <div class="hint-bar" id="hint-bar" role="status" aria-live="polite">Click an item to select · Shift+click to add to selection · drag to move</div>
       <div class="sim-panel" id="sim-panel" style="display:none">
         <div class="sim-panel-head">Packet Simulation</div>
         <div class="sim-panel-body" id="sim-panel-body"></div>

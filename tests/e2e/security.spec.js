@@ -41,8 +41,7 @@ test('hostile device names/MACs render as text, not markup', async ({page}) => {
   }, 'xss');
   await reload(page, file);
 
-  // Click the AP's marker: inside its coverage ring (click-through outside
-  // Select) a click in the default Add mode places a new AP instead.
+  // Click the AP's marker to select it and open its editor (Select is default).
   await page.locator('.ap-grp').first().locator('circle.ap-dot').click({force: true});
   await expect(page.locator('#ep-name')).toHaveValue(XSS);
   await expect(page.locator('#ep-mac')).toHaveValue(XSS);

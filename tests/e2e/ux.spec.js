@@ -169,3 +169,55 @@ test('icon-only toolbar buttons keep their names', async ({page}) => {
   await page.getByRole('button', {name: 'Topology'}).click();
   await expect(page.locator('#mdl')).toContainText('Network topology');
 });
+
+// --- Design-mode usability pass (2026-12): technician walkthrough of the sample
+// project surfaced four friction points; each test below pins one fix. ---
+test.describe('design-ux pass', () => {
+  test('a freshly loaded project arms Select, not Add AP (no stray-placement footgun)', async ({page}) => {
+    await loadSample(page);
+    await expect(page.locator('#btn-sel')).toHaveClass(/active/);
+    await expect(page.locator('#btn-add')).not.toHaveClass(/active/);
+  });
+
+  test('the signal heatmap has a visible toolbar toggle, synced with the Layers menu', async ({page}) => {
+    await loadSample(page);
+    const top = page.locator('#btn-heat-top');
+    await expect(top).toBeVisible();
+    const heatDisplay = () => page.locator('#heat-canvas').evaluate(el => getComputedStyle(el).display);
+    expect(await heatDisplay()).toBe('none');
+    await top.click();
+    await expect(top).toHaveClass(/active/);
+    await expect(page.locator('#btn-heat')).toHaveClass(/active/); // in-menu toggle stays in sync
+    await expect.poll(heatDisplay).not.toBe('none');
+  });
+
+  test('at a 1366-wide field laptop the icon-only action buttons stay legible (named + tooltip)', async ({page}) => {
+    await page.setViewportSize({width: 1366, height: 854});
+    await loadSample(page);
+    for (const [act, name] of [['auto-channel', 'Auto-channel'], ['auto-power', 'Auto-power'],
+      ['show-topology', 'Topology'], ['toggle-heat', 'Heatmap']]) {
+      const btn = page.locator(`.topbar-tools .btn[data-action="${act}"]`).first();
+      // reachable by its accessible name even with the label visually clipped…
+      await expect(page.getByRole('button', {name})).toBeVisible();
+      // …and a styled tooltip reveals the full description instantly on hover.
+      const tip = await btn.getAttribute('data-tip');
+      expect(tip && tip.length, act + ' data-tip').toBeGreaterThan(3);
+      const shown = await btn.evaluate(el => getComputedStyle(el, '::after').display);
+      expect(shown, act + ' tooltip rendered').not.toBe('none');
+    }
+  });
+
+  test('the Packet Simulation panel can be dragged off the canvas by its header', async ({page}) => {
+    await loadSample(page);
+    await page.locator('[data-action="set-uimode"][data-arg="simulate"]').click();
+    await expect(page.locator('#sim-panel')).toBeVisible();
+    const before = await rect(page, '#sim-panel');
+    const hb = await rect(page, '.sim-panel-head');
+    await page.mouse.move(hb.l + hb.w / 2, hb.t + hb.h / 2);
+    await page.mouse.down();
+    await page.mouse.move(hb.l + hb.w / 2 - 250, hb.t + hb.h / 2 + 120, {steps: 8});
+    await page.mouse.up();
+    const after = await rect(page, '#sim-panel');
+    expect(Math.abs(after.l - before.l), 'panel moved horizontally').toBeGreaterThan(80);
+  });
+});

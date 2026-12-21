@@ -1281,7 +1281,9 @@ body.theme-dark #heat-canvas{mix-blend-mode:screen;opacity:.55}
 .sim-panel-head{
   padding:9px 12px;font-size:12px;font-weight:600;letter-spacing:.3px;
   color:var(--ink-85);background:var(--surface-2);border-bottom:1px solid var(--hair);
+  cursor:move;user-select:none;touch-action:none;
 }
+.cli-panel-head{cursor:move;user-select:none;touch-action:none}
 .sim-panel-body{padding:10px 12px;overflow:auto;display:flex;flex-direction:column;gap:8px}
 .sim-status{font-size:11px;color:var(--ink-55);cursor:help}
 .sim-row{display:flex;align-items:center;gap:8px}
@@ -1842,10 +1844,10 @@ button.ckt-hop{cursor:pointer}button.ckt-hop:hover{border-color:var(--ink-45)}
    laptops). The label stays in the DOM (accessible name) and every one of these
    buttons carries a title; position:relative keeps the hidden label inside it. */
 @media (max-width:1560px){.topbar-meta .status,.topbar-meta .status + .tsep{display:none}}
-@media (max-width:1439px){
+@media (max-width:1500px){
   .topbar-tools .btn{position:relative}
   .topbar-tools .btn:is([data-action="auto-place"],[data-action="auto-channel"],[data-action="auto-power"],[data-action="show-poe"],
-    [data-action="auto-assign-sw"],[data-action="show-topology"],[data-action="show-validation"],[data-action="calibrate-scale"]) > span{
+    [data-action="auto-assign-sw"],[data-action="show-topology"],[data-action="show-validation"],[data-action="calibrate-scale"],[data-action="toggle-heat"]) > span{
     position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 }
 @media (max-width:1366px){
@@ -1873,3 +1875,19 @@ button.ckt-hop{cursor:pointer}button.ckt-hop:hover{border-color:var(--ink-45)}
 .cal-dialog .cal-toggle input:disabled{opacity:.4}
 .cal-dialog .cal-apply{background:var(--accent);color:var(--on-accent);border-color:transparent}
 .cal-dialog .cal-apply:disabled{opacity:.45;cursor:default}
+
+/* The action buttons collapse to icon-only above (to keep every toolbar on one
+   row); a styled tooltip makes each glyph instantly legible on hover/focus —
+   faster and clearer than waiting on the OS title. Only shown while clipped. */
+.topbar .btn[data-tip]{overflow:visible}
+.topbar .btn[data-tip]::after{
+  content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:0;
+  z-index:200;padding:3px 7px;border-radius:6px;font-size:11px;font-weight:500;line-height:1.3;
+  white-space:nowrap;letter-spacing:0;color:var(--on-accent,#fff);background:var(--ink,#222);
+  box-shadow:var(--shadow-1);opacity:0;pointer-events:none;transition:opacity .08s ease .25s;
+}
+/* Calibrate sits at the right edge of the row — anchor its tip right so it
+   doesn't run off-screen. */
+.topbar .btn[data-tip][data-action="calibrate-scale"]::after{left:auto;right:0}
+@media (min-width:1501px){.topbar-tools .btn[data-tip]::after{display:none}}
+.topbar .btn[data-tip]:hover::after,.topbar .btn[data-tip]:focus-visible::after{opacity:1}
