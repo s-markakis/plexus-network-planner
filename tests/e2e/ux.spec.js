@@ -177,6 +177,9 @@ test.describe('design-ux pass', () => {
     await loadSample(page);
     await expect(page.locator('#btn-sel')).toHaveClass(/active/);
     await expect(page.locator('#btn-add')).not.toHaveClass(/active/);
+    // …and the map cursor matches Select (grab to pan), not the Add crosshair.
+    await expect(page.locator('#vp')).not.toHaveClass(/cur-cross/);
+    expect(await page.locator('#vp').evaluate(el => getComputedStyle(el).cursor)).toBe('grab');
   });
 
   test('the signal heatmap has a visible toolbar toggle, synced with the Layers menu', async ({page}) => {
