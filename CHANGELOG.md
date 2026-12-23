@@ -22,6 +22,15 @@ versioning follows [SemVer](https://semver.org/spec/v2.0.0.html).
     pack), a circuits table in the technical PDF, printable **cable labels**.
 - Circuit edits are undoable; a deletion can be undone from the dialog.
 
+### Security
+- **Navigation hardening now also covers the export/print popups.** The
+  "open in the real browser, never leave the bundled page" policy was applied
+  only to the main window; the child popups the PDF/print export opens (filled
+  with project-derived HTML) did not inherit it, so a stray or injected link in
+  an untrusted `.plexus` file could navigate a popup to a remote origin. The
+  policy is now installed for every window from `app.on('web-contents-created')`
+  and unit-tested in `electron/webHardening.cjs`.
+
 ## [3.8.2] — 2026-11-20
 
 ### Fixed
