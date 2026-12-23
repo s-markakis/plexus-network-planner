@@ -12,6 +12,7 @@ const { pinnedRequest, peekFingerprint } = require('./pinnedFetch.cjs');
 const { pinKey, loadPins, savePins, decide } = require('./unifiPin.cjs');
 const { execFile, spawn } = require('node:child_process');
 const { createProjectFiles } = require('./projectFiles.cjs');
+const { hardenWebContents } = require('./webHardening.cjs');
 
 // Self-update from GitHub Releases (electron-updater reads the publish config
 // baked into app-update.yml). Guarded so a failure can never crash the app.
@@ -76,31 +77,11 @@ function createWindow() {
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.loadFile(INDEX);
 
-  // http(s) links (e.g. "Open management UI", external docs) go to the user's
-  // real browser. The only child windows the app opens itself are the blank
-  // popups the PDF/print export writes into; every other scheme (file:, data:,
-  // javascript:, custom protocols) is denied — a child window inherits the
-  // preload bridge, so it must never load arbitrary content.
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) {
-      shell.openExternal(url);
-      return { action: 'deny' };
-    }
-    if (url === '' || url === 'about:blank') {
-      return { action: 'allow', overrideBrowserWindowOptions: { webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } } };
-    }
-    return { action: 'deny' };
-  });
-
-  // Harden against navigating the app frame away from the bundled file://
-  // app (e.g. a stray link or injected redirect). The app is a single page —
-  // it should never navigate. External http(s) targets open in the browser.
-  mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (url !== mainWindow.webContents.getURL()) {
-      event.preventDefault();
-      if (/^https?:\/\//i.test(url)) shell.openExternal(url);
-    }
-  });
+  // The navigation/window-open policy (http(s) → browser, no leaving the
+  // bundled page, only sandboxed about:blank export popups) is installed for
+  // EVERY webContents — main window and child popups alike — from the
+  // app-level 'web-contents-created' handler in app.whenReady, so it is not
+  // repeated here.
 
   mainWindow.on('closed', () => { if (_sshConsole) _sshConsole.closeAll(); mainWindow = null; });
 }
@@ -579,6 +560,11 @@ handle('ssh:pull-config', async (_e, t = {}) => {
 if (process.platform === 'win32') {
   app.setAppUserModelId('com.plexus.networkplanner');
 }
+
+// Apply the navigation/window-open policy to every webContents the app creates
+// — the main window and the export's child popups alike. Registered before the
+// first window exists so nothing is created unguarded.
+app.on('web-contents-created', (_e, contents) => hardenWebContents(contents, { shell }));
 
 app.whenReady().then(() => {
   setupProjectFiles();
