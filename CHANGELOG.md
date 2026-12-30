@@ -44,10 +44,6 @@ versioning follows [SemVer](https://semver.org/spec/v2.0.0.html).
   name on hover; the Simulation and Console panels can be dragged.
 
 ### Security
-- Export and print windows follow the same navigation rules as the main window: a link
-  in a shared project can't take them to another site.
-
-### Security
 - **Navigation hardening now also covers the export/print popups.** The
   "open in the real browser, never leave the bundled page" policy was applied
   only to the main window; the child popups the PDF/print export opens (filled
