@@ -15,6 +15,10 @@ versioning follows [SemVer](https://semver.org/spec/v2.0.0.html).
 - **Calibrate from survey** (Design → Import): fits the signal model to your RSSI
   measurements and shows the error before and after. Switch it off or remove it
   at any time.
+- **Routed cable runs** (#17): drag a cable on the map to bend it around walls,
+  double-click a bend to remove it, or straighten the whole run. Each run can be
+  marked existing or new, drawn in different colours, and given to a team; the
+  cable-schedule CSV lists run, team, bends and length.
 - **Access control** devices: PoE load, cable runs, switch ports, reports, bill of
   materials, circuits and IP suggestions.
 - **Custom devices**: a model name and a PoE draw of your own for access points,
