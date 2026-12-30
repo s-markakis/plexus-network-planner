@@ -6,7 +6,22 @@ versioning follows [SemVer](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.9.0] — 2026-12-30
+
 ### Added
+- **SSH console** (desktop app): right-click a device → *Open SSH console*. It runs
+  your own `ssh` in a panel, so your config, known hosts, keys and agent apply.
+  Passwords are typed into the session and never stored.
+- **Calibrate from survey** (Design → Import): fits the signal model to your RSSI
+  measurements and shows the error before and after. Switch it off or remove it
+  at any time.
+- **Access control** devices: PoE load, cable runs, switch ports, reports, bill of
+  materials, circuits and IP suggestions.
+- **Custom devices**: a model name and a PoE draw of your own for access points,
+  cameras and access control. Unknown models used to count as 0 W or 10 W.
+- 45 more device images, corrected datasheet values, and the Reolink Video
+  Doorbell PoE.
+- A signal-heatmap button in the toolbar.
 - **Circuits, reworked into an as-built record:**
   - in every mode (was Simulate only), plus *Record a circuit…* / *Circuits
     through this* in a device's right-click menu and a circuits line in its panel;
@@ -21,6 +36,16 @@ versioning follows [SemVer](https://semver.org/spec/v2.0.0.html).
   - **exports**: `circuits.csv`, `patch-schedule.csv` (also in the handover
     pack), a circuits table in the technical PDF, printable **cable labels**.
 - Circuit edits are undoable; a deletion can be undone from the dialog.
+
+### Changed
+- A plan opens with **Select** active instead of *Add*, so a click no longer places a
+  device by accident.
+- The default coverage shading is easier to see; icon-only toolbar buttons show their
+  name on hover; the Simulation and Console panels can be dragged.
+
+### Security
+- Export and print windows follow the same navigation rules as the main window: a link
+  in a shared project can't take them to another site.
 
 ### Security
 - **Navigation hardening now also covers the export/print popups.** The
